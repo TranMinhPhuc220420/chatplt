@@ -1,0 +1,14 @@
+node_modules
+.next
+.git
+.github
+.env*
+!.env.example
+test-results
+playwright-report
+blob-report
+e2e
+Dockerfile
+.dockerignore
+*.md
+!src/**/*.md

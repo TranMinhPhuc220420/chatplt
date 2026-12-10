@@ -1,0 +1,29 @@
+{/* Placeholder case study: replace with your real project. */}
+
+## The challenge
+
+A startup selling booking software to clinics and salons had outgrown its
+first prototype: one database per customer, manual billing and frequent outages.
+
+## The approach
+
+We rebuilt the product as a multi-tenant MERN application.
+
+- **MongoDB** with tenant-scoped collections and indexes on every query path.
+- **Express** API with role-based access and audit logs.
+- **Stripe** subscriptions with usage-based add-ons and automated dunning.
+- Two-way sync with Google Calendar and Outlook.
+
+## Reliability
+
+- Health checks, structured logs and alerts on error budgets.
+- Blue-green deploys, so releases never interrupt a booking.
+- Load tests before every major release.
+
+> Customers noticed one thing: the app stopped going down.
+
+## Results
+
+- **99.98%** uptime over the last twelve months.
+- Onboarding a new customer went from two days to ten minutes.
+- Failed payments recovered automatically: churn dropped by a third.

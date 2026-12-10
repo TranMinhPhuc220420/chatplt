@@ -1,24 +1,10 @@
+import { ContactForm } from "@/components/contact/ContactForm";
+import { LocaleList } from "@/components/i18n/LocaleSwitch";
+import { ThemeSwitch } from "@/components/theme/ThemeSwitch";
 import { site } from "@/content/site";
-
-const COLUMNS = [
-  {
-    title: "Work",
-    links: [
-      { label: "What I do", href: "#work" },
-      { label: "Projects", href: "#projects" },
-      { label: "Process", href: "#story" },
-    ],
-  },
-  {
-    title: "Stack",
-    links: [
-      { label: "Python · FastAPI", href: "#work" },
-      { label: "MERN · Next.js", href: "#work" },
-      { label: "Google Cloud", href: "#work" },
-    ],
-  },
-  { title: "Connect", links: site.socials },
-];
+import type { Locale } from "@/i18n/config";
+import type { Dictionary } from "@/i18n/dictionaries/en";
+import { formatNodes } from "@/i18n/format";
 
 /** Captured into the static shell at build time (re-generated on each build). */
 async function CopyrightYear() {
@@ -26,54 +12,92 @@ async function CopyrightYear() {
   return <>{new Date().getFullYear()}</>;
 }
 
-/** Minimal apple.com-style footer: contact CTA, link columns, fine print. */
-export function Footer() {
+interface FooterProps {
+  lang: Locale;
+  dict: Dictionary;
+  /** Hide the contact form (e.g. on pages with their own CTA). */
+  showContact?: boolean;
+}
+
+/** apple.com-style footer: contact form, link columns, fine print. */
+export function Footer({ lang, dict, showContact = true }: FooterProps) {
+  const home = `/${lang}`;
+  const columns = [
+    {
+      title: dict.footer.columns.work,
+      links: [
+        { label: dict.footer.whatIDo, href: `${home}#work` },
+        { label: dict.nav.sections.projects, href: `${home}#projects` },
+        { label: dict.nav.sections.story, href: `${home}#story` },
+      ],
+    },
+    {
+      title: dict.footer.columns.stack,
+      links: [
+        { label: "Python · FastAPI", href: `${home}#work` },
+        { label: "MERN · Next.js", href: `${home}#work` },
+        { label: "Google Cloud", href: `${home}#work` },
+      ],
+    },
+    { title: dict.footer.columns.connect, links: site.socials },
+  ];
+
   return (
     <footer id="contact" data-nav-theme="light" className="bg-canvas-alt text-ink">
-      <div className="mx-auto max-w-apple px-6 py-32 text-center">
-        <h2 className="text-headline">Let&apos;s build something.</h2>
-        <p className="mx-auto mt-6 max-w-[560px] text-lede text-ink-secondary">
-          Have a project in mind, or just want to talk shop? My inbox is open.
-        </p>
-        <div className="mt-10 flex flex-wrap items-center justify-center gap-6">
-          <a
-            href={`mailto:${site.email}`}
-            className="rounded-full bg-accent px-8 py-4 text-[17px] font-medium text-white transition-colors duration-300 ease-apple hover:bg-accent-hover"
-          >
-            Say hello
-          </a>
-          <a href="#projects" className="text-[17px] text-accent-ink hover:underline">
-            See my work ›
-          </a>
+      {showContact && (
+        <div className="mx-auto max-w-apple px-6 py-32 text-center">
+          <h2 className="text-headline">{dict.contact.title}</h2>
+          <p className="mx-auto mt-6 mb-12 max-w-[560px] text-lede text-ink-secondary">
+            {dict.contact.lede}
+          </p>
+          <ContactForm dict={dict.contact} />
+          <p className="mt-8 text-body text-ink-secondary">
+            {formatNodes(dict.contact.orEmail, {
+              email: (
+                <a href={`mailto:${site.email}`} className="text-accent-ink underline underline-offset-4 hover:decoration-2">
+                  {site.email}
+                </a>
+              ),
+            })}
+          </p>
         </div>
-      </div>
+      )}
 
-      <div className="mx-auto max-w-apple px-6 pb-8 text-fine text-ink-secondary">
+      <div className="mx-auto max-w-apple px-6 pt-8 pb-8 text-fine text-ink-secondary">
         <div className="grid grid-cols-2 gap-8 border-t border-hairline pt-8 sm:grid-cols-3">
-          {COLUMNS.map((col) => (
+          {columns.map((col) => (
             <div key={col.title}>
               <h3 className="mb-2 font-semibold text-ink">{col.title}</h3>
               <ul className="flex flex-col gap-2">
-                {col.links.map((link) => (
-                  <li key={link.label}>
-                    <a
-                      href={link.href}
-                      className="hover:text-ink hover:underline"
-                      {...(link.href.startsWith("http") && { target: "_blank", rel: "noopener noreferrer" })}
-                    >
-                      {link.label}
-                    </a>
-                  </li>
-                ))}
+                {col.links.map((link) => {
+                  const external = link.href.startsWith("http");
+                  return (
+                    <li key={link.label}>
+                      <a
+                        href={link.href}
+                        className="hover:text-ink hover:underline"
+                        {...(external && { target: "_blank", rel: "noopener noreferrer" })}
+                      >
+                        {link.label}
+                      </a>
+                    </li>
+                  );
+                })}
               </ul>
             </div>
           ))}
         </div>
 
-        <div className="mt-8 flex flex-col gap-2 border-t border-hairline pt-4 sm:flex-row sm:justify-between">
-          <p>Copyright © <CopyrightYear /> {site.name}. All rights reserved.</p>
-          <p>Built with Next.js, Tailwind CSS, Motion &amp; liquid-glass-react.</p>
+        <div className="mt-8 flex flex-col gap-4 border-t border-hairline pt-4 sm:flex-row sm:items-center sm:justify-between">
+          <p>
+            {formatNodes(dict.footer.rights, { year: <CopyrightYear />, name: site.name })}
+          </p>
+          <div className="flex flex-wrap items-center gap-4">
+            <ThemeSwitch dict={dict.footer.theme} />
+            <LocaleList current={lang} label={dict.footer.language} className="flex gap-3" />
+          </div>
         </div>
+        <p className="mt-4">{dict.footer.builtWith}</p>
       </div>
     </footer>
   );

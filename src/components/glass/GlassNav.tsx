@@ -2,21 +2,26 @@
 
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useState } from "react";
+import { LocaleLink } from "@/components/i18n/LocaleSwitch";
+import { navSections, site } from "@/content/site";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
-import { navLinks, site } from "@/content/site";
+import { useResolvedTheme } from "@/hooks/useTheme";
+import { locales, localeNames, type Locale } from "@/i18n/config";
+import type { Dictionary } from "@/i18n/dictionaries/en";
 import { cn } from "@/lib/cn";
 import { springSnappy } from "@/lib/motion";
 import { GlassSurface } from "./GlassSurface";
 
-
 type NavTheme = "dark" | "light";
 
 /**
- * Reads `data-nav-theme` of the section currently under the floating nav,
- * so the nav can switch text color over light sections.
+ * Reads `data-nav-theme` of the section currently under the floating nav.
+ * "light" sections are only light in light mode; in dark mode everything
+ * adaptive is dark, so the nav stays in its dark style.
  */
 function useNavTheme(): NavTheme {
-  const [theme, setTheme] = useState<NavTheme>("dark");
+  const [sectionTheme, setSectionTheme] = useState<NavTheme>("dark");
+  const resolved = useResolvedTheme();
 
   useEffect(() => {
     const sections = document.querySelectorAll<HTMLElement>("[data-nav-theme]");
@@ -27,7 +32,8 @@ function useNavTheme(): NavTheme {
       (entries) => {
         for (const entry of entries) {
           if (entry.isIntersecting) {
-            setTheme((entry.target as HTMLElement).dataset.navTheme === "light" ? "light" : "dark");
+            const theme = (entry.target as HTMLElement).dataset.navTheme;
+            setSectionTheme(theme === "light" ? "light" : "dark");
           }
         }
       },
@@ -37,17 +43,25 @@ function useNavTheme(): NavTheme {
     return () => observer.disconnect();
   }, []);
 
-  return theme;
+  return resolved === "dark" ? "dark" : sectionTheme;
+}
+
+interface GlassNavProps {
+  lang: Locale;
+  dict: Dictionary["nav"];
 }
 
 /** Floating capsule navigation on liquid glass. */
-export function GlassNav() {
+export function GlassNav({ lang, dict }: GlassNavProps) {
   const theme = useNavTheme();
   const isLight = theme === "light";
   const isWide = useMediaQuery("(min-width: 768px)");
   const [menuOpen, setMenuOpen] = useState(false);
   // The mobile menu only exists below md; derive instead of syncing state.
   const showMenu = menuOpen && !isWide;
+  const otherLocales = locales.filter((l) => l !== lang);
+  // Absolute anchors so the nav also works on case study pages.
+  const home = `/${lang}`;
 
   // Close the mobile menu with Escape.
   useEffect(() => {
@@ -56,6 +70,8 @@ export function GlassNav() {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [showMenu]);
+
+  const hover = isLight ? "hover:bg-black/5" : "hover:bg-white/10";
 
   return (
     <>
@@ -78,25 +94,32 @@ export function GlassNav() {
           elasticity={0.12}
         >
           <nav
-            aria-label="Primary"
-            className="flex items-center gap-2 py-2 pr-2 pl-6 text-[14px] transition-colors duration-300"
+            aria-label={dict.label}
+            className="flex items-center gap-2 py-2 pr-2 pl-6 text-[14px] whitespace-nowrap transition-colors duration-300"
           >
-            <a href="#top" className="mr-4 font-semibold tracking-tight">
+            <a href={`${home}#top`} className="mr-4 font-semibold tracking-tight">
               {site.handle}
-              <span className={isLight ? "text-accent-ink" : "text-accent-on-dark"}>{site.domainSuffix}</span>
+              <span className={isLight ? "text-accent-ink" : "text-accent-on-dark"}>
+                {site.domainSuffix}
+              </span>
             </a>
             <ul className="hidden items-center gap-1 md:flex">
-              {navLinks.map((link) => (
-                <li key={link.href}>
+              {navSections.map((section) => (
+                <li key={section}>
                   <a
-                    href={link.href}
-                    className={cn(
-                      "rounded-full px-4 py-2 opacity-80 transition hover:opacity-100",
-                      isLight ? "hover:bg-black/5" : "hover:bg-white/10",
-                    )}
+                    href={`${home}#${section}`}
+                    className={cn("rounded-full px-4 py-2 opacity-80 transition hover:opacity-100", hover)}
                   >
-                    {link.label}
+                    {dict.sections[section]}
                   </a>
+                </li>
+              ))}
+              {otherLocales.map((locale) => (
+                <li key={locale}>
+                  <LocaleLink
+                    locale={locale}
+                    className={cn("rounded-full px-3 py-2 opacity-60 transition hover:opacity-100", hover)}
+                  />
                 </li>
               ))}
             </ul>
@@ -104,20 +127,20 @@ export function GlassNav() {
               type="button"
               aria-expanded={showMenu}
               aria-controls="mobile-menu"
-              aria-label={showMenu ? "Close menu" : "Open menu"}
+              aria-label={showMenu ? dict.closeMenu : dict.openMenu}
               onClick={() => setMenuOpen((open) => !open)}
               className={cn(
                 "flex size-9 items-center justify-center rounded-full transition md:hidden",
-                isLight ? "hover:bg-black/5" : "hover:bg-white/10",
+                hover,
               )}
             >
               <MenuIcon open={showMenu} />
             </button>
             <a
-              href="#contact"
-              className="ml-1 rounded-full bg-accent px-4 py-2 font-medium text-white transition hover:bg-accent-hover md:ml-2"
+              href={`${home}#contact`}
+              className="ml-1 rounded-full bg-accent px-4 py-2 font-medium whitespace-nowrap text-white transition hover:bg-accent-hover md:ml-2"
             >
-              Hire me
+              {dict.hire}
             </a>
           </nav>
         </GlassSurface>
@@ -142,21 +165,36 @@ export function GlassNav() {
             )}
           >
             <ul className="flex flex-col">
-              {navLinks.map((link) => (
-                <li key={link.href}>
+              {navSections.map((section) => (
+                <li key={section}>
                   <a
-                    href={link.href}
+                    href={`${home}#${section}`}
                     onClick={() => setMenuOpen(false)}
-                    className={cn(
-                      "block rounded-[20px] px-4 py-3 text-[17px] transition",
-                      isLight ? "hover:bg-black/5" : "hover:bg-white/10",
-                    )}
+                    className={cn("block rounded-[20px] px-4 py-3 text-[17px] transition", hover)}
                   >
-                    {link.label}
+                    {dict.sections[section]}
                   </a>
                 </li>
               ))}
             </ul>
+            <div
+              className={cn(
+                "mx-4 mt-2 flex items-center gap-4 border-t pt-3 pb-2 text-[15px]",
+                isLight ? "border-black/10" : "border-white/15",
+              )}
+            >
+              <span className="opacity-60">{dict.language}</span>
+              {otherLocales.map((locale) => (
+                <LocaleLink
+                  key={locale}
+                  locale={locale}
+                  onNavigate={() => setMenuOpen(false)}
+                  className="font-medium underline-offset-4 hover:underline"
+                >
+                  {localeNames[locale]}
+                </LocaleLink>
+              ))}
+            </div>
           </motion.div>
         )}
       </AnimatePresence>

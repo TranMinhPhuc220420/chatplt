@@ -1,8 +1,21 @@
 import type { MetadataRoute } from "next";
-import { site } from "@/content/site";
+import { projects, site } from "@/content/site";
+import { localeTags, locales } from "@/i18n/config";
 
-// lastModified is omitted on purpose: `new Date()` is not allowed while
-// prerendering with Cache Components, and a one-page site doesn't need it.
+/** Every page in every locale, with hreflang alternates. */
 export default function sitemap(): MetadataRoute.Sitemap {
-  return [{ url: site.url, changeFrequency: "monthly", priority: 1 }];
+  // lastModified is omitted: `new Date()` is not allowed while prerendering
+  // with Cache Components, and Google mostly ignores it anyway.
+  const paths = ["", ...projects.map((p) => `/projects/${p.slug}`)];
+
+  return paths.flatMap((path) =>
+    locales.map((lang) => ({
+      url: `${site.url}/${lang}${path}`,
+      changeFrequency: "monthly" as const,
+      priority: path === "" ? 1 : 0.7,
+      alternates: {
+        languages: Object.fromEntries(locales.map((l) => [localeTags[l], `${site.url}/${l}${path}`])),
+      },
+    })),
+  );
 }

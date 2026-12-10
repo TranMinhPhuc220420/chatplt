@@ -10,72 +10,164 @@ You need Node.js 20.9 or later (tested on 22).
 
 ```bash
 npm install
-npm run dev      # http://localhost:3000
-npm run build    # production build
-npm start        # serve the production build
-npm run lint
+cp .env.example .env.local   # optional: contact form keys, site URL
+npm run dev                  # http://localhost:3000 → redirects to /en or /ja
+npm run build                # production build (output: standalone)
+npm run start:standalone     # serve the build the way Docker/Cloud Run does
+npm run lint && npm run typecheck
+npm run test:e2e             # Playwright, against the production build
 ```
 
-To test the CSS fallback in Chrome (the surface Safari and Firefox get), open `http://localhost:3000/?glass=off`.
+To test the CSS fallback in Chrome (the surface Safari and Firefox get), open `http://localhost:3000/en?glass=off`.
 
 ## Make it yours
 
-All personal details and copy live in **`src/content/site.ts`**: name, handle, email, social links, nav links, features and projects. The projects and their numbers are placeholders, so replace them before publishing.
+| What | Where |
+|---|---|
+| Name, handle, email, socials, project metadata (slug, metric, stack, year, cover) | `src/content/site.ts` |
+| All UI copy, per language | `src/i18n/dictionaries/en.ts`, `ja.ts` (`ja` is type-checked against `en`, so a missing key fails the build) |
+| Case study bodies | `src/content/projects/<slug>.<lang>.mdx` |
+| Public URL (canonical, sitemap, OG) | `NEXT_PUBLIC_SITE_URL` |
 
-Set the public URL at deploy time. It is used for metadata, the OG image, `robots.txt` and `sitemap.xml`:
+The projects, metrics and case studies are **placeholders**. Replace them before publishing.
 
-```bash
-NEXT_PUBLIC_SITE_URL=https://yourname.dev
-```
+## Features
+
+### Internationalization (EN / 日本語)
+
+- Routes live under `app/[lang]`. Both locales are prerendered with `generateStaticParams`.
+- `src/proxy.ts` redirects locale-less URLs (`/`, `/projects/x`). It prefers the `locale` cookie, which the language switcher sets, and then negotiates `Accept-Language`.
+- Each page has `hreflang` alternates, and the sitemap lists every locale.
+- The `not-found` page reads the locale with `next/root-params`.
+- Japanese text gets `word-break: auto-phrase`, `line-break: strict`, a Japanese font stack and a smaller fluid hero size.
+- The OG image fetches a Noto Sans JP subset for `/ja`. If that fetch fails, it falls back to English.
+
+To add a locale, add it to `src/i18n/config.ts`, add a dictionary typed as `Dictionary`, then add the MDX files.
+
+### Case studies (MDX)
+
+- Each case study is at `/[lang]/projects/[slug]`. The page combines a hero, a facts row, the MDX body and a "next project" tile.
+- Bodies are plain `.mdx` files compiled by `@next/mdx`. Typography is mapped in `src/mdx-components.tsx`.
+- Unknown slugs return 404.
+- In Japanese MDX, don't hard-wrap paragraphs. A line break renders as a space, which is wrong in Japanese.
+
+### Contact form
+
+The form is a Server Action (`src/lib/actions/contact.ts`) with `useActionState`, so it works before JS loads.
+
+- Validates with zod on the server. Errors are localized and the form keeps the user's input.
+- Has a honeypot field and a per-IP rate limit (in memory, per instance).
+- Sends with [Resend](https://resend.com/docs/send-with-nextjs), using `replyTo` set to the visitor's address.
+
+| Env var | Required | Notes |
+|---|---|---|
+| `RESEND_API_KEY` | prod | Without it, production shows a "not configured" message and development only logs the message. |
+| `CONTACT_TO_EMAIL` | prod | Your inbox. |
+| `CONTACT_FROM_EMAIL` | recommended | A sender on a domain you verified in Resend. Defaults to `onboarding@resend.dev`, which can only send to your own Resend account address. |
+| `CONTACT_DRY_RUN=1` | — | Logs instead of sending. Tests use this. |
+| `CONTACT_RATE_LIMIT` | — | Messages per IP per 10 min (default 5). Serverless instances don't share memory, so use Upstash or a WAF if you see abuse. |
+
+### Theme (Auto / Light / Dark)
+
+- The switch is in the footer and is stored in `localStorage` (`theme`).
+- An inline script in `<head>` sets `html[data-theme]` before first paint, so the page doesn't flash.
+- Auto follows `prefers-color-scheme`.
+- The light sections (`canvas`, `ink` and similar tokens) adapt. The hero, features and glass stay dark by design.
+
+### Analytics
+
+`@vercel/analytics` is rendered only when `process.env.VERCEL` is set, so other hosts don't load a script that would 404. For Cloud Run, add GA4 or Plausible in `app/[lang]/layout.tsx`.
 
 ## Sections
 
 | Section | Background | Notes |
 |---|---|---|
-| Nav | floating | Liquid glass capsule. Switches to dark text over light sections (`data-nav-theme`). Below `md` it has a CSS-glass dropdown menu (Escape closes it). |
-| Hero | gradient mesh | Entrance runs in CSS so text paints on the first frame (good LCP). |
+| Nav | floating | Liquid glass capsule. Switches to dark text over light sections (`data-nav-theme`) unless the dark theme is active. Below `md` it opens a CSS-glass menu with a language row (Escape closes it). |
+| Hero | gradient mesh | Entrance runs in CSS so the text paints on the first frame (good LCP). |
 | Features | black + mesh | 6 glass cards. |
-| Projects | white | Case study tiles with a glass info panel over cover art. |
-| ScrollStory | `#f5f5f7` | 400vh sticky scrub with a refracting lens. Static layout under reduced motion. |
-| Footer | `#f5f5f7` | Contact CTA and link columns. |
+| Projects | canvas | Case study tiles with a glass info panel over cover art. Each links to its MDX page. |
+| ScrollStory | canvas-alt | 400vh sticky scrub with a refracting lens. Static layout under reduced motion. |
+| Footer | canvas-alt | Contact form, link columns, theme and language switches. |
+
+## Deploy
+
+**Vercel** (simplest):
+
+1. Import the repo.
+2. Set `NEXT_PUBLIC_SITE_URL`, `RESEND_API_KEY`, `CONTACT_TO_EMAIL` and `CONTACT_FROM_EMAIL`.
+3. Deploy.
+
+Analytics turns on automatically once you enable it in the dashboard.
+
+**Google Cloud Run** (multi-stage `Dockerfile`, non-root, port 8080):
+
+```bash
+gcloud run deploy liquid-glass-landing \
+  --source . --region asia-northeast1 --allow-unauthenticated \
+  --set-build-env-vars NEXT_PUBLIC_SITE_URL=https://yourname.dev \
+  --set-env-vars CONTACT_TO_EMAIL=you@example.com,CONTACT_FROM_EMAIL="Portfolio <hello@yourname.dev>" \
+  --set-secrets RESEND_API_KEY=resend-api-key:latest
+```
+
+`NEXT_PUBLIC_*` values are inlined at build time, so pass the site URL as a build arg (`docker build --build-arg NEXT_PUBLIC_SITE_URL=…`) or as a build env var. Store the Resend key in Secret Manager.
+
+## Testing & CI
+
+- `e2e/landing.spec.ts` (Playwright) runs on desktop Chromium and a Pixel 7. Every test fails on any console error or hydration warning. It covers:
+  - both locales, the `Accept-Language` and cookie redirects, and the language switch keeping the path
+  - localized 404s
+  - liquid vs `?glass=off` fallback, and the ghost copy staying out of the tab order
+  - reduced-motion story
+  - MDX case study, plus 404 for unknown slugs
+  - Japanese OG image
+  - theme persistence
+  - contact validation and dry-run send
+  - mobile menu and Escape
+- The e2e web server is `scripts/start-standalone.mjs`, the same standalone output the Docker image runs.
+- `.github/workflows/ci.yml` runs lint → typecheck → build → Playwright on every push and PR. The report is uploaded when a run fails.
 
 ## Project layout
 
 ```
 src/
+├── proxy.ts                     # Locale redirect (cookie → Accept-Language)
+├── mdx-components.tsx           # MDX → Apple-style typography
 ├── app/
-│   ├── globals.css            # Design tokens (@theme), glass fallback, keyframes, reduced motion
-│   ├── layout.tsx             # Metadata, Inter (next/font) fallback font, MotionConfig provider
-│   ├── page.tsx               # Page composition + skip link
-│   ├── opengraph-image.tsx    # Generated 1200×630 social preview
-│   ├── icon.svg               # Favicon
-│   ├── robots.ts / sitemap.ts
+│   ├── globals.css              # Tokens (@theme), dark mode, JA typography, glass fallback, keyframes
+│   ├── robots.ts / sitemap.ts / icon.svg
+│   └── [lang]/
+│       ├── layout.tsx           # Root layout: <html lang>, metadata + hreflang, theme boot script, analytics
+│       ├── page.tsx             # Home composition
+│       ├── opengraph-image.tsx  # 1200×630 OG image (Noto Sans JP for /ja)
+│       ├── not-found.tsx        # Localized 404 (next/root-params)
+│       ├── [...rest]/page.tsx   # Routes unknown paths to the localized 404
+│       └── projects/[slug]/page.tsx   # MDX case study
 ├── content/
-│   └── site.ts                # Personal details and all copy
+│   ├── site.ts                  # Personal details + project metadata
+│   └── projects/*.{en,ja}.mdx   # Case study bodies
+├── i18n/
+│   ├── config.ts                # Locales, names, BCP-47 tags
+│   ├── dictionaries.ts          # server-only loader
+│   ├── dictionaries/en.ts, ja.ts
+│   └── format.ts                # {placeholder} interpolation (strings or React nodes)
 ├── components/
-│   ├── glass/
-│   │   ├── GlassSurface.tsx   # Core: layout-safe, SSR-safe wrapper around <LiquidGlass>
-│   │   ├── GlassNav.tsx       # Floating capsule nav, switches theme per section
-│   │   ├── GlassButton.tsx    # CTA (a real <a> inside the glass)
-│   │   └── GlassCard.tsx      # Feature card
-│   ├── sections/
-│   │   ├── Hero.tsx           # Headline, subheadline, 2 CTAs, gradient mesh backdrop
-│   │   ├── Features.tsx       # Grid of glass cards
-│   │   ├── Projects.tsx       # Case study tiles
-│   │   ├── ScrollStory.tsx    # Sticky, scroll-scrubbed story (Motion useScroll)
-│   │   └── Footer.tsx         # apple.com-style footer + contact CTA
-│   ├── motion/
-│   │   ├── Reveal.tsx         # Spring reveal on scroll into view
-│   │   └── MotionProvider.tsx # <MotionConfig reducedMotion="user">
-│   └── visuals/
-│       └── MeshBackdrop.tsx   # CSS gradient mesh + crisp shapes behind the glass
-├── hooks/
-│   ├── useLiquidGlassSupport.ts   # Chromium detection (hydration-safe)
-│   ├── useMediaQuery.ts           # Live media query (hydration-safe)
-│   └── usePrefersReducedMotion.ts
+│   ├── glass/                   # GlassSurface (core), GlassNav, GlassButton, GlassCard
+│   ├── sections/                # Hero, Features, Projects, ScrollStory, Footer
+│   ├── contact/ContactForm.tsx
+│   ├── theme/ThemeSwitch.tsx
+│   ├── i18n/LocaleSwitch.tsx
+│   ├── motion/                  # Reveal, MotionProvider
+│   ├── visuals/                 # MeshBackdrop, CoverArt
+│   └── SkipLink.tsx
+├── hooks/                       # useLiquidGlassSupport, useMediaQuery, usePrefersReducedMotion, useTheme
 └── lib/
-    ├── cn.ts
-    └── motion.ts              # Shared springs and the Apple easing curve
+    ├── actions/contact.ts       # Server Action: validate, rate limit, send
+    ├── contact.ts               # zod schema + form state types
+    ├── theme.ts                 # Theme storage key + boot script
+    ├── cn.ts, motion.ts
+e2e/                             # Playwright specs + fixtures
+scripts/start-standalone.mjs     # Runs the standalone build locally
+Dockerfile, .dockerignore, .env.example, .github/workflows/ci.yml
 ```
 
 ## Glass props
@@ -122,7 +214,7 @@ Example:
 
   | | Performance | Accessibility | Best practices | SEO |
   |---|---|---|---|---|
-  | Desktop | 98–99 | 100 | 100 | 100 |
+  | Desktop (`/en`, `/ja`, case study) | 100 | 100 | 100 | 100 |
   | Mobile, devtools throttling | 92 | 100 | 100 | 100 |
 
   Lighthouse's default *simulated* mobile run reports about 80, with LCP around 3 s. Its model, run on localhost, puts all the JS on the LCP path. The measured LCP equals FCP, because the hero text paints on the first frame.

@@ -1,0 +1,28 @@
+{/* Placeholder case study: replace with your real project. */}
+
+## The challenge
+
+A chain of 120 stores ran its reports from nightly CSV exports. By the time a
+manager saw yesterday's numbers, the moment to act had already passed.
+
+## The approach
+
+We replaced the batch exports with an event pipeline on Google Cloud.
+
+- Point-of-sale terminals publish events to **Pub/Sub**.
+- A Cloud Run service validates, enriches and streams them into **BigQuery**.
+- A React dashboard reads materialized views that refresh every minute.
+
+## What made it work
+
+- **Schema contracts:** every event type has a versioned schema, checked at the edge.
+- **Idempotency:** each event carries a key, so retries never double-count sales.
+- **Cost control:** partitioned, clustered tables keep queries cheap at scale.
+
+> Store managers stopped asking for reports. They just open the dashboard.
+
+## Results
+
+- **40 million** events processed per day at peak season.
+- Data latency went from 24 hours to under 60 seconds.
+- Query costs stayed flat while volume tripled.

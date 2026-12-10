@@ -10,38 +10,24 @@ import { useRef } from "react";
 import { GlassSurface } from "@/components/glass/GlassSurface";
 import { Reveal } from "@/components/motion/Reveal";
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
+import type { Dictionary } from "@/i18n/dictionaries/en";
 
-interface Chapter {
-  label: string;
-  title: string;
-  body: string;
-  /** Background of the stage while this chapter is active. */
-  gradient: string;
-}
-
-const CHAPTERS: Chapter[] = [
-  {
-    label: "Design",
-    title: "Start with the feeling.",
-    body: "Every project begins with how it should feel in the hand: the motion, the type, the silence between elements.",
-    gradient:
-      "radial-gradient(circle at 20% 25%, #6e5bff 0%, transparent 45%), radial-gradient(circle at 80% 70%, #00c2ff 0%, transparent 50%), linear-gradient(135deg, #1b1446, #0a2a5c)",
-  },
-  {
-    label: "Build",
-    title: "Engineer every layer.",
-    body: "Typed APIs, clean data models and components that hold up when the requirements change on a Friday.",
-    gradient:
-      "radial-gradient(circle at 75% 20%, #ff4f8b 0%, transparent 45%), radial-gradient(circle at 25% 80%, #ffb200 0%, transparent 50%), linear-gradient(135deg, #4a0f2e, #5c2a00)",
-  },
-  {
-    label: "Ship",
-    title: "Polish, then ship.",
-    body: "Performance budgets, accessibility checks and observability, so launch day is the boring part.",
-    gradient:
-      "radial-gradient(circle at 30% 30%, #00e0a4 0%, transparent 45%), radial-gradient(circle at 70% 75%, #3d7bff 0%, transparent 50%), linear-gradient(135deg, #003b33, #0b1f4d)",
-  },
+/** Stage background per chapter (copy comes from the dictionary). */
+const STAGE_GRADIENTS = [
+  "radial-gradient(circle at 20% 25%, #6e5bff 0%, transparent 45%), radial-gradient(circle at 80% 70%, #00c2ff 0%, transparent 50%), linear-gradient(135deg, #1b1446, #0a2a5c)",
+  "radial-gradient(circle at 75% 20%, #ff4f8b 0%, transparent 45%), radial-gradient(circle at 25% 80%, #ffb200 0%, transparent 50%), linear-gradient(135deg, #4a0f2e, #5c2a00)",
+  "radial-gradient(circle at 30% 30%, #00e0a4 0%, transparent 45%), radial-gradient(circle at 70% 75%, #3d7bff 0%, transparent 50%), linear-gradient(135deg, #003b33, #0b1f4d)",
 ];
+
+type StoryDict = Dictionary["story"];
+type Chapter = StoryDict["chapters"][number] & { gradient: string };
+
+interface ChapterProps {
+  progress: MotionValue<number>;
+  index: number;
+  count: number;
+  chapter: Chapter;
+}
 
 const FADE = 0.06;
 
@@ -62,16 +48,15 @@ function chapterKeyframes(i: number, n: number) {
   };
 }
 
-function useChapterStyle(progress: MotionValue<number>, i: number) {
-  const k = chapterKeyframes(i, CHAPTERS.length);
+function useChapterStyle(progress: MotionValue<number>, i: number, count: number) {
+  const k = chapterKeyframes(i, count);
   const opacity = useTransform(progress, k.input, k.opacity);
   const y = useTransform(progress, k.input, k.y);
   return { opacity, y };
 }
 
-function ChapterText({ progress, index }: { progress: MotionValue<number>; index: number }) {
-  const chapter = CHAPTERS[index];
-  const style = useChapterStyle(progress, index);
+function ChapterText({ progress, index, count, chapter }: ChapterProps) {
+  const style = useChapterStyle(progress, index, count);
   return (
     <motion.div style={style} className="absolute inset-0 flex flex-col justify-center">
       <p className="mb-4 text-lede font-semibold text-accent-ink">
@@ -83,25 +68,25 @@ function ChapterText({ progress, index }: { progress: MotionValue<number>; index
   );
 }
 
-function StageLayer({ progress, index }: { progress: MotionValue<number>; index: number }) {
-  const { opacity } = useChapterStyle(progress, index);
+function StageLayer({ progress, index, count, chapter }: ChapterProps) {
+  const { opacity } = useChapterStyle(progress, index, count);
   return (
     <motion.div
-      style={{ opacity, background: CHAPTERS[index].gradient }}
+      style={{ opacity, background: chapter.gradient }}
       className="absolute inset-0"
     />
   );
 }
 
-function LensLabel({ progress, index }: { progress: MotionValue<number>; index: number }) {
-  const style = useChapterStyle(progress, index);
+function LensLabel({ progress, index, count, chapter, step }: ChapterProps & { step: string }) {
+  const style = useChapterStyle(progress, index, count);
   return (
     <motion.div style={style} className="absolute inset-0 flex flex-col items-center justify-center">
       <span className="text-fine font-semibold tracking-widest uppercase opacity-80">
-        Step 0{index + 1}
+        {step} 0{index + 1}
       </span>
       <span className="mt-1 text-[40px] leading-none font-semibold tracking-tight">
-        {CHAPTERS[index].label}
+        {chapter.label}
       </span>
     </motion.div>
   );
@@ -126,7 +111,7 @@ function StagePattern({ rotate, scale }: { rotate?: MotionValue<number>; scale?:
   );
 }
 
-function StickyStory() {
+function StickyStory({ chapters, step }: { chapters: Chapter[]; step: string }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const { scrollYProgress } = useScroll({
@@ -144,17 +129,29 @@ function StickyStory() {
       <div className="sticky top-0 flex h-[100svh] items-center overflow-hidden">
         <div className="mx-auto grid w-full max-w-apple-wide items-center gap-8 px-6 md:grid-cols-2 md:gap-16">
           <div className="relative h-64 md:h-96">
-            {CHAPTERS.map((c, i) => (
-              <ChapterText key={c.label} progress={scrollYProgress} index={i} />
+            {chapters.map((c, i) => (
+              <ChapterText
+                key={c.label}
+                progress={scrollYProgress}
+                index={i}
+                count={chapters.length}
+                chapter={c}
+              />
             ))}
           </div>
 
           <div
             ref={stageRef}
-            className="relative mx-auto aspect-square w-full max-w-[min(520px,50svh)] overflow-hidden rounded-stage bg-ink md:max-w-[min(560px,70svh)]"
+            className="relative mx-auto aspect-square w-full max-w-[min(520px,50svh)] overflow-hidden rounded-stage bg-night md:max-w-[min(560px,70svh)]"
           >
-            {CHAPTERS.map((c, i) => (
-              <StageLayer key={c.label} progress={scrollYProgress} index={i} />
+            {chapters.map((c, i) => (
+              <StageLayer
+                key={c.label}
+                progress={scrollYProgress}
+                index={i}
+                count={chapters.length}
+                chapter={c}
+              />
             ))}
             <StagePattern rotate={patternRotate} scale={patternScale} />
 
@@ -174,8 +171,15 @@ function StickyStory() {
                 mouseContainer={stageRef}
               >
                 <div className="relative h-full w-full">
-                  {CHAPTERS.map((c, i) => (
-                    <LensLabel key={c.label} progress={scrollYProgress} index={i} />
+                  {chapters.map((c, i) => (
+                    <LensLabel
+                      key={c.label}
+                      progress={scrollYProgress}
+                      index={i}
+                      count={chapters.length}
+                      chapter={c}
+                      step={step}
+                    />
                   ))}
                 </div>
               </GlassSurface>
@@ -188,10 +192,10 @@ function StickyStory() {
 }
 
 /** Reduced-motion version: no sticky scrubbing, chapters simply stacked. */
-function StaticStory() {
+function StaticStory({ chapters, step }: { chapters: Chapter[]; step: string }) {
   return (
     <div className="mx-auto flex max-w-apple flex-col gap-24 px-6 pb-32">
-      {CHAPTERS.map((c, i) => (
+      {chapters.map((c, i) => (
         <div key={c.label} className="grid items-center gap-8 md:grid-cols-2">
           <div>
             <p className="mb-4 text-lede font-semibold text-accent-ink">
@@ -208,7 +212,7 @@ function StaticStory() {
             <GlassSurface className="h-40 w-64" cornerRadius={40} mode="prominent" elasticity={0}>
               <div className="flex h-full flex-col items-center justify-center">
                 <span className="text-fine font-semibold tracking-widest uppercase opacity-80">
-                  Step 0{i + 1}
+                  {step} 0{i + 1}
                 </span>
                 <span className="mt-1 text-[40px] leading-none font-semibold tracking-tight">
                   {c.label}
@@ -222,20 +226,28 @@ function StaticStory() {
   );
 }
 
-export function ScrollStory() {
+export function ScrollStory({ dict }: { dict: StoryDict }) {
   const reduceMotion = usePrefersReducedMotion();
+  const chapters: Chapter[] = dict.chapters.map((c, i) => ({
+    ...c,
+    gradient: STAGE_GRADIENTS[i % STAGE_GRADIENTS.length],
+  }));
 
   return (
     <section id="story" data-nav-theme="light" className="bg-canvas-alt text-ink">
       <Reveal className="mx-auto max-w-apple px-6 pt-32 pb-8 text-center md:pb-0">
-        <p className="mb-4 text-lede font-semibold text-ink-secondary">How I work</p>
+        <p className="mb-4 text-lede font-semibold text-ink-secondary">{dict.eyebrow}</p>
         <h2 className="text-headline">
-          From idea to launch.
+          {dict.title[0]}
           <br />
-          One fluid process.
+          {dict.title[1]}
         </h2>
       </Reveal>
-      {reduceMotion ? <StaticStory /> : <StickyStory />}
+      {reduceMotion ? (
+        <StaticStory chapters={chapters} step={dict.step} />
+      ) : (
+        <StickyStory chapters={chapters} step={dict.step} />
+      )}
     </section>
   );
 }

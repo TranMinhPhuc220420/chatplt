@@ -4,13 +4,18 @@ import { useRef, type CSSProperties } from "react";
 import { GlassButton } from "@/components/glass/GlassButton";
 import { MeshBackdrop } from "@/components/visuals/MeshBackdrop";
 import { site } from "@/content/site";
-
-const HEADLINE = ["Built with code.", "Polished like glass."];
+import type { Dictionary } from "@/i18n/dictionaries/en";
+import { format } from "@/i18n/format";
 
 /** Stagger helper for the CSS entrance animations. */
 const delay = (seconds: number): CSSProperties => ({ animationDelay: `${seconds}s` });
 
-export function Hero() {
+interface HeroProps {
+  dict: Dictionary["hero"];
+  description: string;
+}
+
+export function Hero({ dict, description }: HeroProps) {
   // The CTAs react to the cursor anywhere in the hero, not only on hover.
   const sectionRef = useRef<HTMLElement>(null);
 
@@ -25,11 +30,11 @@ export function Hero() {
 
       <div className="relative mx-auto flex max-w-apple flex-col items-center px-6 pt-32 pb-24 text-center">
         <p className="animate-fade-up mb-6 text-lede font-semibold text-white/80" style={delay(0.1)}>
-          Hi, I&apos;m {site.name}.
+          {format(dict.greeting, { name: site.name })}
         </p>
 
         <h1 className="text-hero">
-          {HEADLINE.map((line, i) => (
+          {dict.headline.map((line, i) => (
             // Stagger via duration, not delay: every line paints on frame one.
             <span
               key={line}
@@ -42,7 +47,7 @@ export function Hero() {
         </h1>
 
         <p className="animate-rise-text mt-8 max-w-[640px] text-lede text-white/80">
-          {site.description}
+          {description}
         </p>
 
         {/* Transform only, no opacity: these wrap glass surfaces. */}
@@ -51,10 +56,10 @@ export function Hero() {
           style={delay(0.6)}
         >
           <GlassButton href="#projects" variant="primary" mouseContainer={sectionRef}>
-            View my work
+            {dict.primaryCta}
           </GlassButton>
           <GlassButton href="#contact" variant="secondary" mouseContainer={sectionRef}>
-            Get in touch
+            {dict.secondaryCta}
             <span aria-hidden>→</span>
           </GlassButton>
         </div>
@@ -65,7 +70,7 @@ export function Hero() {
         className="animate-fade-up absolute bottom-8 left-1/2 -translate-x-1/2 text-fine tracking-wide text-white/60 uppercase"
         style={delay(1.2)}
       >
-        Scroll
+        {dict.scroll}
       </div>
     </section>
   );

@@ -1,0 +1,31 @@
+{/* Placeholder case study: replace with your real project. */}
+
+## The challenge
+
+A 40-person support team answered the same questions every day, digging through
+Google Drive, old Gmail threads and a wiki nobody trusted. First replies took
+**over six hours** on average.
+
+## The approach
+
+We built an assistant that lives where the team already works: a Gmail add-on
+backed by a FastAPI service on Cloud Run.
+
+- Documents from Drive and the wiki are chunked, embedded and indexed nightly.
+- Gemini drafts the reply with citations; Claude reviews it for tone and policy.
+- Agents edit and send. Nothing goes out without a human.
+
+> The goal was never to replace the team, but to give them a great first draft.
+
+## Architecture
+
+1. **Ingestion:** Cloud Scheduler triggers a job that syncs Drive and the wiki.
+2. **Retrieval:** Vertex AI Vector Search returns the top passages per question.
+3. **Generation:** a two-model pipeline drafts, then checks the answer.
+4. **Feedback:** every edit an agent makes is logged to improve prompts.
+
+## Results
+
+- First-response time dropped by **62%** within two months.
+- 78% of drafts were sent with only light edits.
+- New hires reached full productivity in half the usual time.

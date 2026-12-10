@@ -15,7 +15,8 @@
 @theme inline {
   --font-sans:
     -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text",
-    var(--font-inter), "Inter", system-ui, sans-serif;
+    var(--font-inter), "Inter", "Hiragino Sans", "Hiragino Kaku Gothic ProN",
+    "Noto Sans JP", "Yu Gothic UI", Meiryo, system-ui, sans-serif;
 }
 
 @theme {
@@ -32,6 +33,9 @@
   --color-accent-on-dark: #2997ff;
   /* Accent for text on light backgrounds: #0071e3 is only 4.3:1 on #f5f5f7 */
   --color-accent-ink: #0066cc;
+  /* Form field background and error text */
+  --color-field: #ffffff;
+  --color-danger: #d70015;
 
   /* Layout: apple.com-like content width (max-w-apple) */
   --container-apple: 980px;
@@ -84,6 +88,45 @@
 /* Base                                                                */
 /* ------------------------------------------------------------------ */
 
+/* ------------------------------------------------------------------ */
+/* Dark mode: follows the OS unless <html data-theme> pins a choice.   */
+/* Only the "adaptive" tokens flip; hero/features/project art stay dark. */
+/* ------------------------------------------------------------------ */
+
+@layer base {
+  :root {
+    color-scheme: light;
+  }
+
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --color-canvas: #000000;
+    --color-canvas-alt: #161617;
+    --color-ink: #f5f5f7;
+    --color-ink-secondary: #a1a1a6;
+    --color-ink-tertiary: #86868b;
+    --color-hairline: #424245;
+    --color-accent-ink: #2997ff;
+    --color-field: #1d1d1f;
+    --color-danger: #ff6961;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      color-scheme: dark;
+      --color-canvas: #000000;
+      --color-canvas-alt: #161617;
+      --color-ink: #f5f5f7;
+      --color-ink-secondary: #a1a1a6;
+      --color-ink-tertiary: #86868b;
+      --color-hairline: #424245;
+      --color-accent-ink: #2997ff;
+      --color-field: #1d1d1f;
+      --color-danger: #ff6961;
+    }
+  }
+}
+
 @layer base {
   html {
     scroll-behavior: smooth;
@@ -99,6 +142,19 @@
     letter-spacing: var(--text-body--letter-spacing);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+  }
+
+  /*
+   * Japanese: no negative tracking (it crushes kana), roomier line height,
+   * and phrase-aware line breaking where supported (Chrome 119+).
+   */
+  :lang(ja) {
+    word-break: auto-phrase;
+    line-break: strict;
+  }
+
+  :lang(ja) body {
+    letter-spacing: 0.02em;
   }
 
   ::selection {
@@ -269,4 +325,20 @@
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
+}
+
+/*
+ * Japanese heading tuning. Deliberately unlayered: the `text-*` utilities set
+ * letter-spacing/line-height in the utilities layer, which would beat anything
+ * in `@layer base`. Kana/kanji are full-width, so the hero is scaled down to
+ * keep each dictionary line (~10 full-width chars) on one line down to 320px.
+ */
+:lang(ja) :is(h1, h2, h3) {
+  letter-spacing: 0.01em;
+  line-height: 1.25;
+}
+
+:lang(ja) .text-hero {
+  font-size: clamp(1.625rem, 8.2vw, 4.5rem);
+  line-height: 1.15;
 }
