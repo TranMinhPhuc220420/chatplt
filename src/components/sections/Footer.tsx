@@ -1,10 +1,12 @@
+import { site } from "@/content/site";
+
 const COLUMNS = [
   {
     title: "Work",
     links: [
-      { label: "Projects", href: "#work" },
+      { label: "What I do", href: "#work" },
+      { label: "Projects", href: "#projects" },
       { label: "Process", href: "#story" },
-      { label: "Open source", href: "https://github.com/" },
     ],
   },
   {
@@ -15,14 +17,7 @@ const COLUMNS = [
       { label: "Google Cloud", href: "#work" },
     ],
   },
-  {
-    title: "Connect",
-    links: [
-      { label: "GitHub", href: "https://github.com/" },
-      { label: "LinkedIn", href: "https://www.linkedin.com/" },
-      { label: "Upwork", href: "https://www.upwork.com/" },
-    ],
-  },
+  { title: "Connect", links: site.socials },
 ];
 
 /** Captured into the static shell at build time (re-generated on each build). */
@@ -42,12 +37,12 @@ export function Footer() {
         </p>
         <div className="mt-10 flex flex-wrap items-center justify-center gap-6">
           <a
-            href="mailto:hello@example.com"
+            href={`mailto:${site.email}`}
             className="rounded-full bg-accent px-8 py-4 text-[17px] font-medium text-white transition-colors duration-300 ease-apple hover:bg-accent-hover"
           >
             Say hello
           </a>
-          <a href="#work" className="text-[17px] text-accent hover:underline">
+          <a href="#projects" className="text-[17px] text-accent-ink hover:underline">
             See my work ›
           </a>
         </div>
@@ -61,7 +56,11 @@ export function Footer() {
               <ul className="flex flex-col gap-2">
                 {col.links.map((link) => (
                   <li key={link.label}>
-                    <a href={link.href} className="hover:text-ink hover:underline">
+                    <a
+                      href={link.href}
+                      className="hover:text-ink hover:underline"
+                      {...(link.href.startsWith("http") && { target: "_blank", rel: "noopener noreferrer" })}
+                    >
                       {link.label}
                     </a>
                   </li>
@@ -72,7 +71,7 @@ export function Footer() {
         </div>
 
         <div className="mt-8 flex flex-col gap-2 border-t border-hairline pt-4 sm:flex-row sm:justify-between">
-          <p>Copyright © <CopyrightYear /> Your Name. All rights reserved.</p>
+          <p>Copyright © <CopyrightYear /> {site.name}. All rights reserved.</p>
           <p>Built with Next.js, Tailwind CSS, Motion &amp; liquid-glass-react.</p>
         </div>
       </div>

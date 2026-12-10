@@ -35,6 +35,8 @@ export function GlassCard({
       aberrationIntensity={1.5}
       // Big surfaces look odd when they stretch, keep them almost rigid.
       elasticity={0.04}
+      // Many large refracting cards are expensive on phones: CSS glass there.
+      liquid="desktop"
     >
       <article className="flex h-full flex-col gap-4 p-8">
         {icon && (

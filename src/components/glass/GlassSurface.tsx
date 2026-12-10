@@ -4,6 +4,7 @@ import dynamic from "next/dynamic";
 import { useReducedMotion } from "motion/react";
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { useLiquidGlassSupport } from "@/hooks/useLiquidGlassSupport";
+import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { cn } from "@/lib/cn";
 
 /*
@@ -13,6 +14,9 @@ import { cn } from "@/lib/cn";
 const LiquidGlass = dynamic(() => import("liquid-glass-react"), { ssr: false });
 
 const noop = () => {};
+
+/** Large screens with a mouse: where many liquid surfaces are affordable. */
+const DESKTOP_QUERY = "(min-width: 768px) and (pointer: fine)";
 
 export type GlassMode = "standard" | "polar" | "prominent" | "shader";
 
@@ -44,6 +48,11 @@ export interface GlassSurfaceProps {
   interactive?: boolean;
   /** Element whose mouse movement drives the elastic effect (defaults to the glass itself). */
   mouseContainer?: RefObject<HTMLElement | null> | null;
+  /**
+   * "always": liquid glass wherever supported.
+   * "desktop": CSS fallback on small/touch screens, to save GPU on phones.
+   */
+  liquid?: "always" | "desktop";
 }
 
 interface Size {
@@ -83,8 +92,10 @@ export function GlassSurface({
   overLight = false,
   interactive = false,
   mouseContainer = null,
+  liquid = "always",
 }: GlassSurfaceProps) {
-  const supported = useLiquidGlassSupport();
+  const isDesktop = useMediaQuery(DESKTOP_QUERY);
+  const supported = useLiquidGlassSupport() && (liquid === "always" || isDesktop);
   const reduceMotion = useReducedMotion();
   const ghostRef = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState<Size | null>(null);
@@ -109,7 +120,16 @@ export function GlassSurface({
   const textColor = tone === "dark" ? "text-white" : "text-ink";
 
   return (
-    <div className={cn("relative", className)}>
+    <div
+      className={cn(
+        "relative",
+        // Keep the liquid layers on a composited layer. When every ancestor
+        // ends up with `transform: none` (e.g. after a reveal animation),
+        // Chromium paints the refracted backdrop without the rounded clip.
+        enhanced && "will-change-transform",
+        className,
+      )}
+    >
       <div
         ref={ghostRef}
         aria-hidden={enhanced || undefined}

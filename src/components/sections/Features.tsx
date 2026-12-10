@@ -1,45 +1,7 @@
 import { GlassCard } from "@/components/glass/GlassCard";
 import { Reveal } from "@/components/motion/Reveal";
 import { MeshBackdrop } from "@/components/visuals/MeshBackdrop";
-
-const FEATURES = [
-  {
-    icon: "⚡️",
-    eyebrow: "Backend",
-    title: "Python APIs",
-    body: "FastAPI and Flask services that are typed, tested and ready for production traffic.",
-  },
-  {
-    icon: "🧩",
-    eyebrow: "Frontend",
-    title: "MERN & Next.js",
-    body: "Interfaces that feel native: responsive, accessible and animated with intent.",
-  },
-  {
-    icon: "☁️",
-    eyebrow: "Cloud",
-    title: "Google Cloud",
-    body: "Cloud Run, Firestore, Pub/Sub and Workspace automation, with AWS on the side.",
-  },
-  {
-    icon: "✨",
-    eyebrow: "AI",
-    title: "LLM integration",
-    body: "Gemini, OpenAI and Claude wired into real workflows: RAG, agents and tools.",
-  },
-  {
-    icon: "🌏",
-    eyebrow: "Clients",
-    title: "Built for Japan",
-    body: "Years of shipping for Japanese teams, with the attention to detail that demands.",
-  },
-  {
-    icon: "🎓",
-    eyebrow: "Mentoring",
-    title: "Growing teams",
-    body: "Coaching interns from first commit to confident pull request.",
-  },
-];
+import { features } from "@/content/site";
 
 export function Features() {
   return (
@@ -61,7 +23,7 @@ export function Features() {
         </Reveal>
 
         <ul className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-          {FEATURES.map((f, i) => (
+          {features.map((f, i) => (
             <li key={f.title}>
               <Reveal fade={false} delay={(i % 3) * 0.08} className="h-full">
                 <GlassCard

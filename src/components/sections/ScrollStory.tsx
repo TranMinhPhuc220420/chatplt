@@ -74,7 +74,7 @@ function ChapterText({ progress, index }: { progress: MotionValue<number>; index
   const style = useChapterStyle(progress, index);
   return (
     <motion.div style={style} className="absolute inset-0 flex flex-col justify-center">
-      <p className="mb-4 text-lede font-semibold text-accent">
+      <p className="mb-4 text-lede font-semibold text-accent-ink">
         0{index + 1} — {chapter.label}
       </p>
       <h3 className="text-headline">{chapter.title}</h3>
@@ -158,11 +158,9 @@ function StickyStory() {
             ))}
             <StagePattern rotate={patternRotate} scale={patternScale} />
 
-            {/* will-change: when lensY hits 0, Motion writes `transform: none`, and
-                Chromium then renders the glass backdrop unclipped for that frame. */}
             <motion.div
               style={{ y: lensY }}
-              className="absolute inset-0 flex items-center justify-center will-change-transform"
+              className="absolute inset-0 flex items-center justify-center"
             >
               <GlassSurface
                 className="h-40 w-64"
@@ -196,7 +194,7 @@ function StaticStory() {
       {CHAPTERS.map((c, i) => (
         <div key={c.label} className="grid items-center gap-8 md:grid-cols-2">
           <div>
-            <p className="mb-4 text-lede font-semibold text-accent">
+            <p className="mb-4 text-lede font-semibold text-accent-ink">
               0{i + 1} — {c.label}
             </p>
             <h3 className="text-headline">{c.title}</h3>
