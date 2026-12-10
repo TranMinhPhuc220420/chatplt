@@ -1,26 +1,218 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
+/*
+ * liquid-glass-react renders Tailwind utility classes (bg-black, opacity-20,
+ * mix-blend-overlay, ...) from its compiled bundle. node_modules is ignored by
+ * Tailwind's automatic detection, so register the package explicitly.
+ */
+@source "../../node_modules/liquid-glass-react/dist";
 
+/* ------------------------------------------------------------------ */
+/* Design tokens (Apple-inspired)                                      */
+/* ------------------------------------------------------------------ */
+
+/* Font tokens reference the next/font CSS variable, so they must be inline. */
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans:
+    -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text",
+    var(--font-inter), "Inter", system-ui, sans-serif;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+@theme {
+  /* Colors */
+  --color-canvas: #ffffff;
+  --color-canvas-alt: #f5f5f7;
+  --color-night: #000000;
+  --color-ink: #1d1d1f;
+  --color-ink-secondary: #6e6e73;
+  --color-ink-tertiary: #86868b;
+  --color-hairline: #d2d2d7;
+  --color-accent: #0071e3;
+  --color-accent-hover: #0077ed;
+  --color-accent-on-dark: #2997ff;
+
+  /* Layout: apple.com-like content width (max-w-apple) */
+  --container-apple: 980px;
+  --container-apple-wide: 1200px;
+
+  /*
+   * 8pt grid: Tailwind's default spacing unit is 4px, so stick to even steps
+   * (p-2 = 8px, p-4 = 16px, p-6 = 24px, p-8 = 32px, ...).
+   */
+
+  /* Typography scale: large headlines, slightly negative tracking, weight 600 */
+  --text-hero: clamp(3rem, 8vw, 6rem);
+  --text-hero--line-height: 1.05;
+  --text-hero--letter-spacing: -0.015em;
+  --text-hero--font-weight: 600;
+
+  --text-headline: clamp(2.5rem, 5.5vw, 4rem);
+  --text-headline--line-height: 1.0625;
+  --text-headline--letter-spacing: -0.009em;
+  --text-headline--font-weight: 600;
+
+  --text-title: clamp(1.5rem, 2.6vw, 2rem);
+  --text-title--line-height: 1.125;
+  --text-title--letter-spacing: 0.004em;
+  --text-title--font-weight: 600;
+
+  --text-lede: clamp(1.1875rem, 2vw, 1.5rem);
+  --text-lede--line-height: 1.4;
+  --text-lede--letter-spacing: 0.009em;
+
+  --text-body: 1.0625rem;
+  --text-body--line-height: 1.47;
+  --text-body--letter-spacing: -0.022em;
+
+  --text-fine: 0.75rem;
+  --text-fine--line-height: 1.33;
+  --text-fine--letter-spacing: -0.01em;
+
+  /* Easing */
+  --ease-apple: cubic-bezier(0.28, 0.11, 0.32, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+
+  /* Radii */
+  --radius-card: 28px;
+  --radius-stage: 40px;
+}
+
+/* ------------------------------------------------------------------ */
+/* Base                                                                */
+/* ------------------------------------------------------------------ */
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    background: var(--color-canvas);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    font-size: var(--text-body);
+    line-height: var(--text-body--line-height);
+    letter-spacing: var(--text-body--letter-spacing);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  ::selection {
+    background: color-mix(in srgb, var(--color-accent) 25%, transparent);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-accent-on-dark);
+    outline-offset: 3px;
+    border-radius: 999px;
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+/* ------------------------------------------------------------------ */
+/* Glass                                                               */
+/* ------------------------------------------------------------------ */
+
+@layer components {
+  /*
+   * CSS-only glass. Used for SSR, before liquid-glass-react loads, and as the
+   * permanent surface on browsers without SVG backdrop refraction
+   * (Safari, Firefox). Uses inset shadows instead of borders so its box size
+   * matches the liquid surface exactly.
+   */
+  .glass-fallback {
+    background: rgb(255 255 255 / 0.1);
+    -webkit-backdrop-filter: blur(20px) saturate(180%);
+    backdrop-filter: blur(20px) saturate(180%);
+    box-shadow:
+      inset 0 0 0 1px rgb(255 255 255 / 0.22),
+      inset 0 1px 0 0 rgb(255 255 255 / 0.35),
+      0 12px 40px rgb(0 0 0 / 0.25);
+  }
+
+  .glass-fallback--light {
+    background: rgb(255 255 255 / 0.55);
+    box-shadow:
+      inset 0 0 0 1px rgb(255 255 255 / 0.7),
+      inset 0 1px 0 0 rgb(255 255 255 / 0.9),
+      0 8px 32px rgb(0 0 0 / 0.08);
+  }
+
+  /* Browsers without backdrop-filter: make the surface opaque enough to read. */
+  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    .glass-fallback {
+      background: rgb(30 30 34 / 0.85);
+    }
+    .glass-fallback--light {
+      background: rgb(255 255 255 / 0.92);
+    }
+  }
+
+  /* Reset the font shorthand liquid-glass-react puts on its content wrapper. */
+  .glass-content {
+    font-family: var(--font-sans);
+    font-size: var(--text-body);
+    font-weight: 400;
+    line-height: var(--text-body--line-height);
+    letter-spacing: var(--text-body--letter-spacing);
+    text-shadow: none;
+    text-align: left;
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Backdrops (colorful content behind glass so refraction is visible)  */
+/* ------------------------------------------------------------------ */
+
+@keyframes drift-a {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(6%, -4%, 0) scale(1.08);
+  }
+}
+
+@keyframes drift-b {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(-5%, 6%, 0) scale(0.94);
+  }
+}
+
+@keyframes spin-slow {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@utility animate-drift-a {
+  animation: drift-a 18s var(--ease-apple) infinite;
+}
+
+@utility animate-drift-b {
+  animation: drift-b 22s var(--ease-apple) infinite;
+}
+
+@utility animate-spin-slow {
+  animation: spin-slow 60s linear infinite;
+}
+
+/* Respect the user's motion preference for every CSS animation/transition. */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }

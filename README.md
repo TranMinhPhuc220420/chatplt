@@ -1,36 +1,90 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Liquid Glass Landing
 
-## Getting Started
+A personal landing page with an Apple-inspired UI and a Liquid Glass effect.
 
-First, run the development server:
+**Stack:** Next.js 16 (App Router, Cache Components) · React 19 · TypeScript · Tailwind CSS 4 · [liquid-glass-react](https://github.com/rdev/liquid-glass-react) 1.1 · [Motion](https://motion.dev) 15
+
+## Run it
+
+You need Node.js 20.9 or later (tested on 22).
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm install
+npm run dev      # http://localhost:3000
+npm run build    # production build
+npm start        # serve the production build
+npm run lint
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+To test the CSS fallback in Chrome (the surface Safari and Firefox get), open `http://localhost:3000/?glass=off`.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Project layout
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```
+src/
+├── app/
+│   ├── globals.css            # Design tokens (@theme), glass fallback, keyframes, reduced motion
+│   ├── layout.tsx             # Inter (next/font) fallback font, MotionConfig provider
+│   └── page.tsx               # Page composition
+├── components/
+│   ├── glass/
+│   │   ├── GlassSurface.tsx   # Core: layout-safe, SSR-safe wrapper around <LiquidGlass>
+│   │   ├── GlassNav.tsx       # Floating capsule nav, switches theme per section
+│   │   ├── GlassButton.tsx    # CTA (a real <a> inside the glass)
+│   │   └── GlassCard.tsx      # Feature card
+│   ├── sections/
+│   │   ├── Hero.tsx           # Headline, subheadline, 2 CTAs, gradient mesh backdrop
+│   │   ├── Features.tsx       # Grid of glass cards
+│   │   ├── ScrollStory.tsx    # Sticky, scroll-scrubbed story (Motion useScroll)
+│   │   └── Footer.tsx         # apple.com-style footer + contact CTA
+│   ├── motion/
+│   │   ├── Reveal.tsx         # Spring reveal on scroll into view
+│   │   └── MotionProvider.tsx # <MotionConfig reducedMotion="user">
+│   └── visuals/
+│       └── MeshBackdrop.tsx   # CSS gradient mesh + crisp shapes behind the glass
+├── hooks/
+│   ├── useLiquidGlassSupport.ts   # Chromium detection (hydration-safe)
+│   └── usePrefersReducedMotion.ts # Live media query (hydration-safe)
+└── lib/
+    ├── cn.ts
+    └── motion.ts              # Shared springs and the Apple easing curve
+```
 
-## Learn More
+## Glass props
 
-To learn more about Next.js, take a look at the following resources:
+Every glass component goes through `GlassSurface`. Pass these props to it, or change the defaults in `GlassButton`, `GlassCard` and `GlassNav`.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+| Prop | Default | Effect |
+|---|---|---|
+| `displacementScale` | `70` | How strongly the edges bend what is behind them. 40–90 looks good. Halved when `overLight`. |
+| `blurAmount` | `0.0625` | Frost. Blur in px = `4 + blurAmount × 32` (`12 + …` when `overLight`). |
+| `saturation` | `140` | Backdrop saturation, in %. |
+| `aberrationIntensity` | `2` | Chromatic aberration (color fringing) at the edges. |
+| `elasticity` | `0.15` | How far the glass stretches toward the cursor. `0` = rigid. Forced to `0` under reduced motion. |
+| `cornerRadius` | `999` | Radius in px. `999` gives a pill. |
+| `mode` | `"standard"` | `"standard"`, `"polar"`, `"prominent"` or `"shader"` (most accurate, least stable). |
+| `overLight` | `false` | For bright backdrops: dark tint and a stronger shadow. |
+| `mouseContainer` | glass itself | A ref to the element whose mouse movement drives the effect. The hero uses the whole section. |
+| `interactive` | `false` | Shows the library's hover and press highlights. |
+| `tone` | `"dark"` | `GlassSurface` only. Text color and fallback tint: `dark` gives white text, `light` gives ink text. |
+| `tintClassName` | — | `GlassSurface` only. Tailwind background tint, e.g. `bg-accent/60`. |
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+Example:
 
-## Deploy on Vercel
+```tsx
+<GlassSurface cornerRadius={32} displacementScale={90} mode="prominent" elasticity={0.2}>
+  <div className="px-8 py-6">Content</div>
+</GlassSurface>
+```
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Technical notes
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- **SSR:** `liquid-glass-react` reads `navigator` while it renders, so it is loaded with `next/dynamic({ ssr: false })`. The server and the first client render output only the CSS fallback, so there is no hydration mismatch.
+- **Layout:** the library positions each of its layers with `top/left: 50%` and `translate(-50%, -50%)`. `GlassSurface` renders the content once in normal flow (the "ghost") to reserve space. It then overlays the liquid layers at the measured size and makes the ghost `invisible` and `inert`.
+- **Browser support:** full refraction needs Chromium. Safari, Firefox and iOS browsers get `.glass-fallback`: `backdrop-filter: blur() saturate()` with inset highlights.
+- **Pitfalls:**
+  - Don't animate `opacity` or `filter` on an ancestor of a glass surface. It creates a new backdrop root, so the glass loses its background. `Reveal fade={false}` moves its content without fading it.
+  - Don't `scale` an ancestor either. The library measures itself with `getBoundingClientRect`.
+  - Wrappers that animate `transform` back to `none` need `will-change-transform`. Without it, Chromium renders the glass unclipped for that frame.
+- **Reduced motion:** `MotionConfig reducedMotion="user"` is set globally. CSS animations are switched off. `ScrollStory` falls back to a static stacked layout, and glass elasticity is set to 0.
+- **Performance:** each glass surface is an SVG filter combined with a backdrop filter. The page has about 10. Keep the count low on mobile.
