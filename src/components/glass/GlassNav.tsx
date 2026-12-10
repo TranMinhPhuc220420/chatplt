@@ -108,17 +108,26 @@ export function GlassNav({ lang, dict }: GlassNavProps) {
                 <li key={section}>
                   <a
                     href={`${home}#${section}`}
-                    className={cn("rounded-full px-4 py-2 opacity-80 transition hover:opacity-100", hover)}
+                    className={cn("rounded-full px-2.5 py-2 opacity-80 transition hover:opacity-100 lg:px-4", hover)}
                   >
                     {dict.sections[section]}
                   </a>
                 </li>
               ))}
+              <li>
+                <a
+                  href={`/${lang}/chat`}
+                  className={cn("flex items-center gap-1.5 rounded-full px-2.5 py-2 opacity-80 transition hover:opacity-100 lg:px-4", hover)}
+                >
+                  <SparkIcon />
+                  {dict.chat}
+                </a>
+              </li>
               {otherLocales.map((locale) => (
                 <li key={locale}>
                   <LocaleLink
                     locale={locale}
-                    className={cn("rounded-full px-3 py-2 opacity-60 transition hover:opacity-100", hover)}
+                    className={cn("rounded-full px-2 py-2 opacity-60 transition hover:opacity-100 lg:px-3", hover)}
                   />
                 </li>
               ))}
@@ -176,6 +185,15 @@ export function GlassNav({ lang, dict }: GlassNavProps) {
                   </a>
                 </li>
               ))}
+              <li>
+                <a
+                  href={`/${lang}/chat`}
+                  className={cn("flex items-center gap-2 rounded-[20px] px-4 py-3 text-[17px] transition", hover)}
+                >
+                  <SparkIcon />
+                  {dict.chat}
+                </a>
+              </li>
             </ul>
             <div
               className={cn(
@@ -211,6 +229,14 @@ function MenuIcon({ open }: { open: boolean }) {
         strokeWidth="1.6"
         strokeLinecap="round"
       />
+    </svg>
+  );
+}
+
+function SparkIcon() {
+  return (
+    <svg aria-hidden viewBox="0 0 16 16" className="size-3.5" fill="currentColor">
+      <path d="M8 0c.4 3.9 2.1 5.6 6 6-3.9.4-5.6 2.1-6 6-.4-3.9-2.1-5.6-6-6 3.9-.4 5.6-2.1 6-6Zm5.5 10c.2 1.8 1 2.6 2.5 2.75-1.5.15-2.3.95-2.5 2.75-.2-1.8-1-2.6-2.5-2.75 1.5-.15 2.3-.95 2.5-2.75Z" />
     </svg>
   );
 }

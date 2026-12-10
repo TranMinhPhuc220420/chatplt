@@ -1,0 +1,203 @@
+"use client";
+
+import { generateId } from "ai";
+import { usePathname } from "next/navigation";
+import { useCallback, useEffect, useState } from "react";
+import { useMediaQuery } from "@/hooks/useMediaQuery";
+import type { Locale } from "@/i18n/config";
+import type { Dictionary } from "@/i18n/dictionaries/en";
+import { cn } from "@/lib/cn";
+import { chatModels, type ChatModelId } from "@/lib/chat/models";
+import { conversations, useConversations } from "@/lib/chat/store";
+import { useChatModel } from "@/lib/chat/useChatModel";
+import { ChatSidebar } from "./ChatSidebar";
+import { ChatThread } from "./ChatThread";
+import { ChevronDownIcon, NewChatIcon, SidebarIcon } from "./icons";
+
+type ChatDict = Dictionary["chat"];
+
+function idFromPath(pathname: string): string | null {
+  const raw = /\/chat\/([^/]+)\/?$/.exec(pathname)?.[1];
+  if (!raw) return null;
+  try {
+    return decodeURIComponent(raw);
+  } catch {
+    return raw;
+  }
+}
+
+function ModelPicker({ dict, value, onChange }: { dict: ChatDict; value: ChatModelId; onChange: (id: ChatModelId) => void }) {
+  return (
+    <label className="relative flex items-center rounded-lg transition hover:bg-canvas-alt">
+      <span className="sr-only">{dict.model}</span>
+      <select
+        value={value}
+        onChange={(e) => onChange(e.target.value as ChatModelId)}
+        className="cursor-pointer appearance-none bg-transparent py-1.5 pr-8 pl-3 text-[17px] font-semibold text-ink outline-none"
+      >
+        {chatModels.map((m) => (
+          <option key={m.id} value={m.id}>
+            {m.label}
+          </option>
+        ))}
+      </select>
+      <span className="pointer-events-none absolute right-2 text-ink-secondary">
+        <ChevronDownIcon />
+      </span>
+    </label>
+  );
+}
+
+interface ChatAppProps {
+  lang: Locale;
+  dict: ChatDict;
+  languageLabel: string;
+}
+
+/**
+ * Client shell for /[lang]/chat and /[lang]/chat/[id]. It lives in the chat
+ * layout, so it stays mounted while the URL changes; the URL is updated with
+ * the History API (which Next's router observes) instead of a server round trip.
+ */
+export function ChatApp({ lang, dict, languageLabel }: ChatAppProps) {
+  const pathname = usePathname();
+  const routeId = idFromPath(pathname);
+  // A fresh id for the next conversation; it becomes the URL once a message is sent.
+  const [draftId, setDraftId] = useState(generateId);
+  const threadId = routeId ?? draftId;
+
+  const list = useConversations();
+  const current = list?.find((c) => c.id === threadId);
+  const [model, setModel] = useChatModel();
+
+  const isDesktop = useMediaQuery("(min-width: 768px)");
+  const [desktopOpen, setDesktopOpen] = useState(true);
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const sidebarVisible = isDesktop ? desktopOpen : mobileOpen;
+
+  const toggleSidebar = () => (isDesktop ? setDesktopOpen((o) => !o) : setMobileOpen((o) => !o));
+
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setMobileOpen(false);
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [mobileOpen]);
+
+  useEffect(() => {
+    document.title = current ? `${current.title} — ${dict.title}` : dict.title;
+  }, [current, dict.title]);
+
+  const newChat = () => {
+    setDraftId(generateId());
+    if (routeId) window.history.pushState(null, "", `/${lang}/chat`);
+    setMobileOpen(false);
+  };
+
+  const open = (id: string) => {
+    if (id !== routeId) window.history.pushState(null, "", `/${lang}/chat/${encodeURIComponent(id)}`);
+    setMobileOpen(false);
+  };
+
+  const onCreated = useCallback(
+    (id: string) => {
+      // Replace, not push: "back" should leave the chat, not return to an empty draft.
+      window.history.replaceState(null, "", `/${lang}/chat/${encodeURIComponent(id)}`);
+    },
+    [lang],
+  );
+
+  const remove = (id: string) => {
+    conversations.remove(id);
+    if (id === routeId) newChat();
+  };
+
+  const headerButton =
+    "flex size-9 items-center justify-center rounded-lg text-ink-secondary transition hover:bg-canvas-alt hover:text-ink";
+
+  let content: React.ReactNode;
+  if (list === null) {
+    // Hydrating: history lives in localStorage, which the server can't see.
+    content = <div className="flex-1" />;
+  } else if (routeId && !current) {
+    content = (
+      <div className="flex flex-1 flex-col items-center justify-center gap-4 px-6 text-center">
+        <p className="text-body text-ink-secondary">{dict.notFound}</p>
+        <button type="button" onClick={newChat} className="rounded-full bg-ink px-5 py-2 font-medium text-canvas hover:opacity-80">
+          {dict.newChat}
+        </button>
+      </div>
+    );
+  } else {
+    content = (
+      <ChatThread
+        key={threadId}
+        id={threadId}
+        lang={lang}
+        dict={dict}
+        model={model}
+        initialMessages={current?.messages ?? []}
+        onCreated={onCreated}
+      />
+    );
+  }
+
+  return (
+    <div className="flex h-dvh overflow-hidden bg-canvas text-ink">
+      {mobileOpen && (
+        <div aria-hidden className="fixed inset-0 z-30 bg-black/40 md:hidden" onClick={() => setMobileOpen(false)} />
+      )}
+
+      <aside
+        id="chat-sidebar"
+        inert={!sidebarVisible}
+        className={cn(
+          "fixed inset-y-0 left-0 z-40 shrink-0 transition-[translate,margin] duration-300 ease-apple md:static md:z-auto md:translate-x-0",
+          mobileOpen ? "translate-x-0" : "-translate-x-full",
+          desktopOpen ? "md:ml-0" : "md:-ml-[272px]",
+        )}
+      >
+        <ChatSidebar
+          lang={lang}
+          dict={dict}
+          languageLabel={languageLabel}
+          list={list}
+          activeId={routeId}
+          onNewChat={newChat}
+          onOpen={open}
+          onRename={conversations.rename}
+          onDelete={remove}
+          onClose={toggleSidebar}
+        />
+      </aside>
+
+      <main className="flex min-w-0 flex-1 flex-col">
+        <header className="flex h-14 shrink-0 items-center gap-1 px-3">
+          <button
+            type="button"
+            onClick={toggleSidebar}
+            aria-label={dict.openSidebar}
+            aria-controls="chat-sidebar"
+            aria-expanded={sidebarVisible}
+            title={dict.openSidebar}
+            className={cn(headerButton, desktopOpen && "md:hidden")}
+          >
+            <SidebarIcon />
+          </button>
+          <ModelPicker dict={dict} value={model} onChange={setModel} />
+          <div className="flex-1" />
+          <button
+            type="button"
+            onClick={newChat}
+            aria-label={dict.newChat}
+            title={dict.newChat}
+            className={cn(headerButton, desktopOpen && "md:hidden")}
+          >
+            <NewChatIcon />
+          </button>
+        </header>
+        {content}
+      </main>
+    </div>
+  );
+}

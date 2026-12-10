@@ -1,0 +1,207 @@
+"use client";
+
+import { useChat } from "@ai-sdk/react";
+import { DefaultChatTransport, type FileUIPart } from "ai";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import type { Locale } from "@/i18n/config";
+import type { Dictionary } from "@/i18n/dictionaries/en";
+import { cn } from "@/lib/cn";
+import { chatApiUrl, type ChatModelId } from "@/lib/chat/models";
+import { conversations, titleFrom } from "@/lib/chat/store";
+import type { ChatMessage, ChatRequestBody } from "@/lib/chat/types";
+import { Composer, type ComposerHandle } from "./Composer";
+import { ArrowDownIcon } from "./icons";
+import { MessageView, PendingMessage } from "./MessageView";
+
+type ChatDict = Dictionary["chat"];
+
+const STICK_THRESHOLD_PX = 96;
+
+interface ChatThreadProps {
+  id: string;
+  lang: Locale;
+  dict: ChatDict;
+  model: ChatModelId;
+  initialMessages: ChatMessage[];
+  /** Called once, when the first message of a new conversation is sent. */
+  onCreated: (id: string) => void;
+}
+
+function firstUserText(messages: ChatMessage[]) {
+  const first = messages.find((m) => m.role === "user");
+  return (
+    first?.parts.map((p) => (p.type === "text" ? p.text : p.type === "file" ? (p.filename ?? "") : "")).join(" ") ?? ""
+  );
+}
+
+export function ChatThread({ id, lang, dict, model, initialMessages, onCreated }: ChatThreadProps) {
+  const transport = useMemo(() => new DefaultChatTransport<ChatMessage>({ api: chatApiUrl }), []);
+  // Sent with every request (send, regenerate, retry) so model switches apply immediately.
+  const requestBody: ChatRequestBody = { model, locale: lang };
+
+  // Seed once: the store keeps updating `initialMessages` as this thread saves.
+  const [seed] = useState(initialMessages);
+  const { messages, sendMessage, status, stop, regenerate, error, clearError } = useChat<ChatMessage>({
+    id,
+    messages: seed,
+    transport,
+  });
+
+  // Leaving the conversation mid-stream: cancel the request instead of letting it run on.
+  const stopRef = useRef(stop);
+  useEffect(() => {
+    stopRef.current = stop;
+  }, [stop]);
+  useEffect(() => () => void stopRef.current(), []);
+
+  const busy = status === "submitted" || status === "streaming";
+
+  // Persist whenever the conversation settles, and once right after sending so
+  // it shows in the sidebar (and survives a reload) while the answer streams.
+  const created = useRef(seed.length > 0);
+  useEffect(() => {
+    if (messages.length === 0 || status === "streaming") return;
+    conversations.save(id, messages, titleFrom(firstUserText(messages)));
+    if (!created.current) {
+      created.current = true;
+      onCreated(id);
+    }
+  }, [id, messages, status, onCreated]);
+
+  // --- Scrolling: follow the stream only while the reader is at the bottom.
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const atBottom = useRef(true);
+  const [showJump, setShowJump] = useState(false);
+
+  const scrollToBottom = (behavior: ScrollBehavior = "auto") => {
+    const el = scrollRef.current;
+    if (el) el.scrollTo({ top: el.scrollHeight, behavior });
+  };
+
+  useLayoutEffect(() => {
+    if (atBottom.current) scrollToBottom();
+  }, [messages, status]);
+
+  const onScroll = () => {
+    const el = scrollRef.current;
+    if (!el) return;
+    atBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < STICK_THRESHOLD_PX;
+    setShowJump(!atBottom.current);
+  };
+
+  const composerRef = useRef<ComposerHandle>(null);
+  const empty = messages.length === 0;
+
+  // The empty state and the thread render the composer in different places, so
+  // it remounts on the first message; keep the caret in it.
+  useEffect(() => {
+    if (!empty) composerRef.current?.focus();
+  }, [empty]);
+
+  const submit = (text: string, files: FileUIPart[]) => {
+    clearError();
+    atBottom.current = true;
+    void sendMessage(files.length ? { text, files } : { text }, { body: requestBody });
+  };
+
+  const last = messages.at(-1);
+  const waitingForFirstChunk = status === "submitted" && last?.role === "user";
+
+  const composer = (
+    <Composer ref={composerRef} dict={dict} busy={busy} onSubmit={submit} onStop={() => void stop()} />
+  );
+
+  if (empty) {
+    return (
+      <div className="flex flex-1 flex-col items-center justify-center overflow-y-auto px-4 pb-[12vh]">
+        <div className="w-full max-w-[720px]">
+          <h1 className="mb-2 text-center text-[28px] font-semibold tracking-tight text-ink md:text-[32px]">
+            {dict.greeting}
+          </h1>
+          <p className="mb-8 text-center text-body text-ink-secondary">{dict.subtitle}</p>
+          {composer}
+          <ul className="mt-4 flex flex-wrap justify-center gap-2">
+            {dict.suggestions.map((s) => (
+              <li key={s}>
+                <button
+                  type="button"
+                  onClick={() => submit(s, [])}
+                  className="rounded-full border border-hairline px-4 py-2 text-fine text-ink-secondary transition hover:bg-canvas-alt hover:text-ink"
+                >
+                  {s}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="relative flex min-h-0 flex-1 flex-col">
+      <div ref={scrollRef} onScroll={onScroll} className="flex-1 overflow-y-auto">
+        <ol aria-busy={busy} className="mx-auto flex w-full max-w-[760px] flex-col gap-8 px-4 pt-6 pb-10 md:px-6">
+          {messages.map((message, i) => {
+            const isLast = i === messages.length - 1;
+            return (
+              <li key={message.id}>
+                <MessageView
+                  message={message}
+                  dict={dict}
+                  streaming={isLast && status === "streaming" && message.role === "assistant"}
+                  canRegenerate={isLast && !busy && message.role === "assistant"}
+                  onRegenerate={() => void regenerate({ messageId: message.id, body: requestBody })}
+                />
+              </li>
+            );
+          })}
+          {waitingForFirstChunk && (
+            <li>
+              <PendingMessage label={dict.searching} />
+            </li>
+          )}
+          {error && !busy && (
+            <li role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-danger/30 bg-danger/5 px-4 py-3 text-fine text-ink">
+              {dict.error}
+              <button
+                type="button"
+                onClick={() => {
+                  clearError();
+                  void regenerate({ body: requestBody });
+                }}
+                className="rounded-full bg-ink px-3 py-1.5 font-medium text-canvas hover:opacity-80"
+              >
+                {dict.retry}
+              </button>
+            </li>
+          )}
+        </ol>
+      </div>
+
+      <div className="relative mx-auto w-full max-w-[760px] px-4 pb-3 md:px-6">
+        <button
+          type="button"
+          onClick={() => {
+            atBottom.current = true;
+            scrollToBottom("smooth");
+          }}
+          aria-label={dict.scrollToBottom}
+          tabIndex={showJump ? 0 : -1}
+          className={cn(
+            "absolute -top-12 left-1/2 z-10 flex size-9 -translate-x-1/2 items-center justify-center rounded-full border border-hairline bg-field text-ink shadow-md transition",
+            showJump ? "opacity-100" : "pointer-events-none opacity-0",
+          )}
+        >
+          <ArrowDownIcon />
+        </button>
+        {composer}
+        <p className="pt-2 text-center text-[12px] text-ink-secondary">{dict.disclaimer}</p>
+      </div>
+      {/* One polite announcement per turn instead of reading every streamed token. */}
+      <p role="status" className="sr-only">
+        {busy ? dict.searching : ""}
+      </p>
+    </div>
+  );
+}
