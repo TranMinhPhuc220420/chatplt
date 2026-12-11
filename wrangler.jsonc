@@ -23,5 +23,9 @@
   ],
   "observability": {
     "enabled": true
-  }
+  },
+  // Lets Workers Builds run `wrangler preview` for non-production branches (PRs).
+  // Service bindings (WORKER_SELF_REFERENCE above) have limitations in previews:
+  // https://developers.cloudflare.com/workers/previews/limitations/
+  "previews": {}
 }
