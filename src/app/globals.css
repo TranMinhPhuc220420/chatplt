@@ -231,6 +231,30 @@
   animation: rise-text 1s var(--ease-out-soft) both;
 }
 
+/*
+ * Liquid Glass boot (chat shell, see components/chat/useGlassBoot.ts): until a
+ * glass host has drawn its first WebGL frame it is hidden instead of showing
+ * the kit's CSS fallback, then it materialises. Opacity sits on the host itself,
+ * never on an ancestor, so the kit's picture of the page behind stays intact.
+ * `transform` (not `scale`) leaves the kit's own press/pull `scale` alone.
+ */
+[data-glass-boot] [data-glass-host]:not([data-glass-shown]) {
+  opacity: 0;
+}
+
+@keyframes glass-materialize {
+  from {
+    opacity: 0;
+    transform: scale(0.94);
+    filter: blur(6px);
+  }
+}
+
+[data-glass-shown] {
+  /* `backwards` only: nothing is held once it ends, so later states are untouched. */
+  animation: glass-materialize 0.45s var(--ease-out-soft) backwards;
+}
+
 /* Respect the user's motion preference for every CSS animation/transition. */
 @media (prefers-reduced-motion: reduce) {
   html {
