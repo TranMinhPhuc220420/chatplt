@@ -108,12 +108,6 @@ export const TrashIcon = () => (
   </Icon>
 );
 
-export const ChevronDownIcon = () => (
-  <Icon className="size-4 shrink-0">
-    <path d="m5.5 8 4.5 4.5L14.5 8" />
-  </Icon>
-);
-
 export const DocIcon = () => (
   <Icon className="size-4 shrink-0">
     <path d="M11.5 2.5H6a1.5 1.5 0 0 0-1.5 1.5v12A1.5 1.5 0 0 0 6 17.5h8a1.5 1.5 0 0 0 1.5-1.5V6.5l-4-4Z" />

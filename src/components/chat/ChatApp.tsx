@@ -2,17 +2,20 @@
 
 import { generateId } from "ai";
 import { useCallback, useEffect, useState } from "react";
+import { GlassButton } from "@/components/liquid-glass/glass-button";
+import { GlassSelect } from "@/components/liquid-glass/glass-select";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import type { Locale } from "@/i18n/config";
 import type { Dictionary } from "@/i18n/dictionaries/en";
 import { cn } from "@/lib/cn";
-import { chatModels, type ChatModelId } from "@/lib/chat/models";
+import { chatModels, isChatModel, type ChatModelId } from "@/lib/chat/models";
 import { navigate, useClientPathname } from "@/lib/chat/location";
 import { conversations, useConversations } from "@/lib/chat/store";
 import { useChatModel } from "@/lib/chat/useChatModel";
 import { ChatSidebar } from "./ChatSidebar";
 import { ChatThread } from "./ChatThread";
-import { ChevronDownIcon, NewChatIcon, SidebarIcon } from "./icons";
+import { GlassIconButton } from "./GlassIconButton";
+import { NewChatIcon, SidebarIcon } from "./icons";
 
 type ChatDict = Dictionary["chat"];
 
@@ -26,25 +29,18 @@ function idFromPath(pathname: string): string | null {
   }
 }
 
+const modelOptions = chatModels.map((m) => ({ value: m.id, label: m.label }));
+
+/** Model switch: the kit's select (48px), so the header is a 48px row. */
 function ModelPicker({ dict, value, onChange }: { dict: ChatDict; value: ChatModelId; onChange: (id: ChatModelId) => void }) {
   return (
-    <label className="relative flex items-center rounded-lg transition hover:bg-canvas-alt">
-      <span className="sr-only">{dict.model}</span>
-      <select
-        value={value}
-        onChange={(e) => onChange(e.target.value as ChatModelId)}
-        className="cursor-pointer appearance-none bg-transparent py-1.5 pr-8 pl-3 text-[17px] font-semibold text-ink outline-none"
-      >
-        {chatModels.map((m) => (
-          <option key={m.id} value={m.id}>
-            {m.label}
-          </option>
-        ))}
-      </select>
-      <span className="pointer-events-none absolute right-2 text-ink-secondary">
-        <ChevronDownIcon />
-      </span>
-    </label>
+    <GlassSelect
+      label={<span className="sr-only">{dict.model}</span>}
+      options={modelOptions}
+      value={value}
+      onValueChange={(next) => isChatModel(next) && onChange(next)}
+      className="w-40"
+    />
   );
 }
 
@@ -114,9 +110,6 @@ export function ChatApp({ lang, dict, languageLabel }: ChatAppProps) {
     if (id === routeId) newChat();
   };
 
-  const headerButton =
-    "flex size-9 items-center justify-center rounded-lg text-ink-secondary transition hover:bg-canvas-alt hover:text-ink";
-
   let content: React.ReactNode;
   if (list === null || pathname === null) {
     // Hydrating: history and the URL are only known on the client.
@@ -125,9 +118,9 @@ export function ChatApp({ lang, dict, languageLabel }: ChatAppProps) {
     content = (
       <div className="flex flex-1 flex-col items-center justify-center gap-4 px-6 text-center">
         <p className="text-body text-ink-secondary">{dict.notFound}</p>
-        <button type="button" onClick={newChat} className="rounded-full bg-ink px-5 py-2 font-medium text-canvas hover:opacity-80">
+        <GlassButton material="tinted" onClick={newChat} className="bg-ink text-canvas">
           {dict.newChat}
-        </button>
+        </GlassButton>
       </div>
     );
   } else {
@@ -175,29 +168,27 @@ export function ChatApp({ lang, dict, languageLabel }: ChatAppProps) {
       </aside>
 
       <main className="flex min-w-0 flex-1 flex-col">
-        <header className="flex h-14 shrink-0 items-center gap-1 px-3">
-          <button
-            type="button"
+        {/* One 48px row: the select sets the height, the buttons take `lg`. */}
+        <header className="flex h-16 shrink-0 items-center gap-2 px-3">
+          <GlassIconButton
+            size="lg"
+            label={dict.openSidebar}
             onClick={toggleSidebar}
-            aria-label={dict.openSidebar}
             aria-controls="chat-sidebar"
             aria-expanded={sidebarVisible}
-            title={dict.openSidebar}
-            className={cn(headerButton, desktopOpen && "md:hidden")}
+            className={cn(desktopOpen && "md:hidden")}
           >
             <SidebarIcon />
-          </button>
+          </GlassIconButton>
           <ModelPicker dict={dict} value={model} onChange={setModel} />
-          <div className="flex-1" />
-          <button
-            type="button"
+          <GlassIconButton
+            size="lg"
+            label={dict.newChat}
             onClick={newChat}
-            aria-label={dict.newChat}
-            title={dict.newChat}
-            className={cn(headerButton, desktopOpen && "md:hidden")}
+            className={cn("ml-auto", desktopOpen && "md:hidden")}
           >
             <NewChatIcon />
-          </button>
+          </GlassIconButton>
         </header>
         {content}
       </main>

@@ -1,12 +1,28 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { localizedPath, rememberLocale } from "@/components/i18n/LocaleSwitch";
+import { GlassButton } from "@/components/liquid-glass/glass-button";
+import {
+  GlassDialog,
+  GlassDialogClose,
+  GlassDialogContent,
+  GlassDialogDescription,
+  GlassDialogFooter,
+  GlassDialogTitle,
+} from "@/components/liquid-glass/glass-dialog";
+import {
+  GlassDropdownMenu,
+  GlassDropdownMenuContent,
+  GlassDropdownMenuItem,
+  GlassDropdownMenuTrigger,
+} from "@/components/liquid-glass/glass-dropdown-menu";
 import { localeNames, locales, type Locale } from "@/i18n/config";
 import type { Dictionary } from "@/i18n/dictionaries/en";
 import { format } from "@/i18n/format";
 import { cn } from "@/lib/cn";
 import type { Conversation } from "@/lib/chat/types";
+import { GlassIconButton } from "./GlassIconButton";
 import { ArrowLeftIcon, MoreIcon, NewChatIcon, PencilIcon, SidebarIcon, TrashIcon } from "./icons";
 
 type ChatDict = Dictionary["chat"];
@@ -38,36 +54,13 @@ interface ItemProps {
   dict: ChatDict;
   onOpen: () => void;
   onRename: (title: string) => void;
+  /** Ask to delete: the sidebar confirms in a dialog. */
   onDelete: () => void;
 }
 
 function ConversationItem({ conversation, href, active, dict, onOpen, onRename, onDelete }: ItemProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [editing, setEditing] = useState(false);
-  const menuRef = useRef<HTMLDivElement>(null);
-  const triggerRef = useRef<HTMLButtonElement>(null);
-
-  // Close the menu on outside click or Escape (and give focus back).
-  useEffect(() => {
-    if (!menuOpen) return;
-    const onPointer = (e: PointerEvent) => {
-      if (!menuRef.current?.contains(e.target as Node) && !triggerRef.current?.contains(e.target as Node)) {
-        setMenuOpen(false);
-      }
-    };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
-      setMenuOpen(false);
-      triggerRef.current?.focus();
-    };
-    document.addEventListener("pointerdown", onPointer);
-    document.addEventListener("keydown", onKey);
-    menuRef.current?.querySelector<HTMLButtonElement>("button")?.focus();
-    return () => {
-      document.removeEventListener("pointerdown", onPointer);
-      document.removeEventListener("keydown", onKey);
-    };
-  }, [menuOpen]);
 
   if (editing) {
     return (
@@ -104,52 +97,29 @@ function ConversationItem({ conversation, href, active, dict, onOpen, onRename, 
       >
         {conversation.title}
       </a>
-      <button
-        ref={triggerRef}
-        type="button"
-        aria-haspopup="menu"
-        aria-expanded={menuOpen}
-        aria-label={format(dict.options, { title: conversation.title })}
-        onClick={() => setMenuOpen((o) => !o)}
-        className={cn(
-          "mr-1 flex size-7 items-center justify-center rounded-md text-ink-secondary hover:text-ink focus-visible:opacity-100",
-          menuOpen || active ? "opacity-100" : "opacity-100 md:opacity-0 md:group-hover:opacity-100",
-        )}
-      >
-        <MoreIcon />
-      </button>
-      {menuOpen && (
-        <div
-          ref={menuRef}
-          role="menu"
-          className="absolute top-full right-0 z-30 mt-1 w-44 rounded-xl border border-hairline bg-field p-1 shadow-lg"
+      {/* Keyboard, focus return, outside press and ARIA come from the kit (UI SDK). */}
+      <GlassDropdownMenu open={menuOpen} onOpenChange={setMenuOpen}>
+        <GlassDropdownMenuTrigger
+          aria-label={format(dict.options, { title: conversation.title })}
+          className={cn(
+            "mr-1 !size-8 !px-0 focus-visible:opacity-100",
+            menuOpen || active ? "opacity-100" : "opacity-100 md:opacity-0 md:group-hover:opacity-100",
+          )}
         >
-          <button
-            type="button"
-            role="menuitem"
-            onClick={() => {
-              setMenuOpen(false);
-              setEditing(true);
-            }}
-            className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-[14px] text-ink hover:bg-canvas-alt"
-          >
+          <MoreIcon />
+        </GlassDropdownMenuTrigger>
+        <GlassDropdownMenuContent align="end" className="w-44">
+          {/* Rename swaps the row for an input that takes focus itself. */}
+          <GlassDropdownMenuItem onSelect={() => setEditing(true)}>
             <PencilIcon />
             {dict.rename}
-          </button>
-          <button
-            type="button"
-            role="menuitem"
-            onClick={() => {
-              setMenuOpen(false);
-              if (window.confirm(format(dict.deleteConfirm, { title: conversation.title }))) onDelete();
-            }}
-            className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-[14px] text-danger hover:bg-canvas-alt"
-          >
+          </GlassDropdownMenuItem>
+          <GlassDropdownMenuItem destructive onSelect={onDelete}>
             <TrashIcon />
             {dict.delete}
-          </button>
-        </div>
-      )}
+          </GlassDropdownMenuItem>
+        </GlassDropdownMenuContent>
+      </GlassDropdownMenu>
     </div>
   );
 }
@@ -181,37 +151,25 @@ export function ChatSidebar({
   onDelete,
   onClose,
 }: ChatSidebarProps) {
+  // The conversation waiting for a delete confirmation, if any.
+  const [pending, setPending] = useState<Conversation | null>(null);
+
   return (
     <div className="flex h-full w-[272px] flex-col bg-canvas-alt">
-      <div className="flex items-center justify-between px-3 pt-3 pb-2">
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label={dict.closeSidebar}
-          title={dict.closeSidebar}
-          className="flex size-9 items-center justify-center rounded-lg text-ink-secondary transition hover:bg-hairline/50 hover:text-ink"
-        >
+      <div className="flex items-center gap-2 px-3 pt-3 pb-3">
+        <GlassIconButton label={dict.closeSidebar} onClick={onClose}>
           <SidebarIcon />
-        </button>
-        <button
-          type="button"
+        </GlassIconButton>
+        <GlassButton
+          material="tinted"
+          icon={<NewChatIcon />}
+          iconPosition="start"
           onClick={onNewChat}
-          aria-label={dict.newChat}
-          title={dict.newChat}
-          className="flex size-9 items-center justify-center rounded-lg text-ink-secondary transition hover:bg-hairline/50 hover:text-ink"
+          className="flex-1 bg-field text-ink"
         >
-          <NewChatIcon />
-        </button>
+          {dict.newChat}
+        </GlassButton>
       </div>
-
-      <button
-        type="button"
-        onClick={onNewChat}
-        className="mx-3 mb-3 flex items-center gap-2 rounded-lg px-3 py-2 text-[14px] font-medium text-ink transition hover:bg-hairline/50"
-      >
-        <NewChatIcon />
-        {dict.newChat}
-      </button>
 
       <nav aria-label={dict.history} className="min-h-0 flex-1 overflow-y-auto px-3 pb-4">
         {list && list.length === 0 && <p className="px-3 py-2 text-fine text-ink-secondary">{dict.emptyHistory}</p>}
@@ -229,7 +187,7 @@ export function ChatSidebar({
                       dict={dict}
                       onOpen={() => onOpen(c.id)}
                       onRename={(title) => onRename(c.id, title)}
-                      onDelete={() => onDelete(c.id)}
+                      onDelete={() => setPending(c)}
                     />
                   </li>
                 ))}
@@ -266,6 +224,18 @@ export function ChatSidebar({
           ))}
         </ul>
       </div>
+      <GlassDialog open={pending !== null} onOpenChange={(open) => !open && setPending(null)}>
+        <GlassDialogContent className="w-[min(20rem,calc(100%-2rem))]">
+          <GlassDialogTitle>{dict.deleteTitle}</GlassDialogTitle>
+          <GlassDialogDescription>{format(dict.deleteBody, { title: pending?.title ?? "" })}</GlassDialogDescription>
+          <GlassDialogFooter>
+            <GlassDialogClose>{dict.cancel}</GlassDialogClose>
+            <GlassDialogClose variant="solid" onClick={() => pending && onDelete(pending.id)}>
+              {dict.delete}
+            </GlassDialogClose>
+          </GlassDialogFooter>
+        </GlassDialogContent>
+      </GlassDialog>
     </div>
   );
 }

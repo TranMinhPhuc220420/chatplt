@@ -72,9 +72,13 @@ test.describe("chat", () => {
     await input.press("Enter");
     await expect(history.getByRole("link", { name: "Handbook summary" })).toBeVisible();
 
-    page.once("dialog", (dialog) => dialog.accept());
     await history.getByRole("button", { name: /Options for/ }).click();
     await page.getByRole("menuitem", { name: "Delete" }).click();
+    // Confirmed in a glass dialog, not window.confirm.
+    const confirm = page.getByRole("dialog", { name: "Delete chat?" });
+    await expect(confirm).toContainText("Handbook summary");
+    await confirm.getByRole("button", { name: "Delete" }).click();
+    await expect(confirm).toBeHidden();
     await expect(history.getByText("Your conversations will appear here.")).toBeVisible();
     await expect(page).toHaveURL(/\/en\/chat$/);
   });

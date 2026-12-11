@@ -9,7 +9,9 @@ import { cn } from "@/lib/cn";
 import { chatApiUrl, type ChatModelId } from "@/lib/chat/models";
 import { conversations, titleFrom } from "@/lib/chat/store";
 import type { ChatMessage, ChatRequestBody } from "@/lib/chat/types";
+import { GlassButton } from "@/components/liquid-glass/glass-button";
 import { Composer, type ComposerHandle } from "./Composer";
+import { GlassIconButton } from "./GlassIconButton";
 import { ArrowDownIcon } from "./icons";
 import { MessageView, PendingMessage } from "./MessageView";
 
@@ -123,13 +125,9 @@ export function ChatThread({ id, lang, dict, model, initialMessages, onCreated }
           <ul className="mt-4 flex flex-wrap justify-center gap-2">
             {dict.suggestions.map((s) => (
               <li key={s}>
-                <button
-                  type="button"
-                  onClick={() => submit(s, [])}
-                  className="rounded-full border border-hairline px-4 py-2 text-fine text-ink-secondary transition hover:bg-canvas-alt hover:text-ink"
-                >
+                <GlassButton size="sm" onClick={() => submit(s, [])} className="font-medium">
                   {s}
-                </button>
+                </GlassButton>
               </li>
             ))}
           </ul>
@@ -164,37 +162,41 @@ export function ChatThread({ id, lang, dict, model, initialMessages, onCreated }
           {error && !busy && (
             <li role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-danger/30 bg-danger/5 px-4 py-3 text-fine text-ink">
               {dict.error}
-              <button
-                type="button"
+              <GlassButton
+                size="sm"
+                material="tinted"
                 onClick={() => {
                   clearError();
                   void regenerate({ body: requestBody });
                 }}
-                className="rounded-full bg-ink px-3 py-1.5 font-medium text-canvas hover:opacity-80"
+                className="bg-ink text-canvas"
               >
                 {dict.retry}
-              </button>
+              </GlassButton>
             </li>
           )}
         </ol>
       </div>
 
       <div className="relative mx-auto w-full max-w-[760px] px-4 pb-3 md:px-6">
-        <button
-          type="button"
-          onClick={() => {
-            atBottom.current = true;
-            scrollToBottom("smooth");
-          }}
-          aria-label={dict.scrollToBottom}
-          tabIndex={showJump ? 0 : -1}
+        {/* Clear glass over the thread: the messages bend under it as they scroll by. */}
+        <div
           className={cn(
-            "absolute -top-12 left-1/2 z-10 flex size-9 -translate-x-1/2 items-center justify-center rounded-full border border-hairline bg-field text-ink shadow-md transition",
+            "absolute -top-14 left-1/2 z-10 -translate-x-1/2 transition-opacity",
             showJump ? "opacity-100" : "pointer-events-none opacity-0",
           )}
         >
-          <ArrowDownIcon />
-        </button>
+          <GlassIconButton
+            label={dict.scrollToBottom}
+            tabIndex={showJump ? 0 : -1}
+            onClick={() => {
+              atBottom.current = true;
+              scrollToBottom("smooth");
+            }}
+          >
+            <ArrowDownIcon />
+          </GlassIconButton>
+        </div>
         {composer}
         <p className="pt-2 text-center text-[12px] text-ink-secondary">{dict.disclaimer}</p>
       </div>

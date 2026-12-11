@@ -84,7 +84,7 @@ The form is a Server Action (`src/lib/actions/contact.ts`) with `useActionState`
 
 **What's in the UI**
 
-- **Sidebar:** history grouped by Today / Yesterday / Previous 7 days / Older. Each chat can be renamed or deleted. On mobile the sidebar is a drawer; on desktop it can be collapsed.
+- **Sidebar:** history grouped by Today / Yesterday / Previous 7 days / Older. Each chat can be renamed or deleted (delete asks for confirmation in a dialog). On mobile the sidebar is a drawer; on desktop it can be collapsed.
 - **URLs:** `/chat` for a new chat, `/chat/<id>` once the first message is sent. Switching chats only changes the URL (History API), so the layout never remounts.
 - **Messages:**
   - Markdown with GFM (tables, task lists) and code blocks with a copy button. No raw HTML is rendered, so model output can't inject markup.
@@ -291,6 +291,10 @@ Where it is used:
 | `GlassNav`, mobile menu | `GlassCard` | `followGlass()` keeps the glass on the header while it slides in. |
 | Project tiles, case study hero | `GlassCard` | |
 | Story lens | `GlassCard live blur={0}` | `live`: the stage moves under it on scroll. |
+| Chat header, composer, suggestions (`GlassIconButton`) | `GlassButton` | Icon buttons are 40/48 px squares. Send, stop and retry are tinted `bg-ink`. |
+| Chat model picker | `GlassSelect` | Keyboard and screen-reader support come from the kit. |
+| Chat row menu (rename, delete) | `GlassDropdownMenu` | |
+| Delete confirmation | `GlassDialog` | Replaces `window.confirm()`. |
 
 Rules of thumb:
 

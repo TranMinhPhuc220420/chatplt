@@ -4,7 +4,7 @@ import type { FileUIPart } from "ai";
 import { useEffect, useImperativeHandle, useRef, useState, type KeyboardEvent, type Ref } from "react";
 import type { Dictionary } from "@/i18n/dictionaries/en";
 import { format } from "@/i18n/format";
-import { cn } from "@/lib/cn";
+import { GlassIconButton } from "./GlassIconButton";
 import { ArrowUpIcon, CloseIcon, DocIcon, PaperclipIcon, StopIcon } from "./icons";
 
 type ChatDict = Dictionary["chat"];
@@ -155,39 +155,25 @@ export function Composer({ dict, busy, onSubmit, onStop, ref }: ComposerProps) {
           hidden
           onChange={(e) => addFiles(e.target.files)}
         />
-        <button
-          type="button"
-          onClick={() => fileInputRef.current?.click()}
-          aria-label={dict.attach}
-          title={dict.attach}
-          className="flex size-9 items-center justify-center rounded-full text-ink-secondary transition hover:bg-canvas-alt hover:text-ink"
-        >
+        <GlassIconButton label={dict.attach} onClick={() => fileInputRef.current?.click()}>
           <PaperclipIcon />
-        </button>
+        </GlassIconButton>
 
+        {/* The send/stop button is the composer's main action: tinted in the ink colour. */}
         {busy ? (
-          <button
-            type="button"
-            onClick={onStop}
-            aria-label={dict.stop}
-            title={dict.stop}
-            className="flex size-9 items-center justify-center rounded-full bg-ink text-canvas transition hover:opacity-80"
-          >
+          <GlassIconButton label={dict.stop} material="tinted" onClick={onStop} className="bg-ink text-canvas">
             <StopIcon />
-          </button>
+          </GlassIconButton>
         ) : (
-          <button
+          <GlassIconButton
+            label={dict.send}
+            material="tinted"
             type="submit"
             disabled={!canSend}
-            aria-label={dict.send}
-            title={dict.send}
-            className={cn(
-              "flex size-9 items-center justify-center rounded-full transition",
-              canSend ? "bg-ink text-canvas hover:opacity-80" : "bg-hairline text-canvas",
-            )}
+            className="bg-ink text-canvas"
           >
             <ArrowUpIcon />
-          </button>
+          </GlassIconButton>
         )}
       </div>
 
