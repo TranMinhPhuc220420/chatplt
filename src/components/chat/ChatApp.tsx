@@ -1,7 +1,7 @@
 "use client";
 
 import { generateId } from "ai";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { GlassButton } from "@/components/liquid-glass/glass-button";
 import { GlassSelect } from "@/components/liquid-glass/glass-select";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
@@ -16,7 +16,6 @@ import { ChatSidebar } from "./ChatSidebar";
 import { ChatThread } from "./ChatThread";
 import { GlassIconButton } from "./GlassIconButton";
 import { NewChatIcon, SidebarIcon } from "./icons";
-import { useGlassBoot } from "./useGlassBoot";
 
 type ChatDict = Dictionary["chat"];
 
@@ -111,13 +110,8 @@ export function ChatApp({ lang, dict, languageLabel }: ChatAppProps) {
     if (id === routeId) newChat();
   };
 
-  const hydrated = list !== null && pathname !== null;
-  // Glass hosts stay hidden until their first WebGL frame, then fade in (no CSS-fallback flash).
-  const rootRef = useRef<HTMLDivElement>(null);
-  const glassBooting = useGlassBoot(rootRef, hydrated);
-
   let content: React.ReactNode;
-  if (!hydrated) {
+  if (list === null || pathname === null) {
     // Hydrating: history and the URL are only known on the client.
     content = <div className="flex-1" />;
   } else if (routeId && !current) {
@@ -144,7 +138,7 @@ export function ChatApp({ lang, dict, languageLabel }: ChatAppProps) {
   }
 
   return (
-    <div ref={rootRef} data-glass-boot={glassBooting ? "" : undefined} className="flex h-dvh overflow-hidden bg-canvas text-ink">
+    <div className="flex h-dvh overflow-hidden bg-canvas text-ink">
       {mobileOpen && (
         <div aria-hidden className="fixed inset-0 z-30 bg-black/40 md:hidden" onClick={() => setMobileOpen(false)} />
       )}

@@ -232,13 +232,15 @@
 }
 
 /*
- * Liquid Glass boot (chat shell, see components/chat/useGlassBoot.ts): until a
- * glass host has drawn its first WebGL frame it is hidden instead of showing
- * the kit's CSS fallback, then it materialises. Opacity sits on the host itself,
- * never on an ancestor, so the kit's picture of the page behind stays intact.
- * `transform` (not `scale`) leaves the kit's own press/pull `scale` alone.
+ * Liquid Glass first frame (see components/glass/GlassGate.tsx).
+ *
+ * Controls, on first load only: hidden until their glass has drawn (or
+ * GlassGate gives up and shows the CSS look), then they materialise. Opacity
+ * sits on the control, never on an ancestor, so the kit's picture of the page
+ * behind stays intact; `transform`, not `scale`, so the kit's own press/pull
+ * `scale` is untouched.
  */
-[data-glass-boot] [data-glass-host]:not([data-glass-shown]) {
+[data-glass-gate] :is(button, a, [role="button"])[data-glass-host]:not([data-glass-shown]) {
   opacity: 0;
 }
 
@@ -250,9 +252,33 @@
   }
 }
 
+/* Not scoped to the gate: it is lifted while the last controls are still coming in. */
 [data-glass-shown] {
   /* `backwards` only: nothing is held once it ends, so later states are untouched. */
   animation: glass-materialize 0.45s var(--ease-out-soft) backwards;
+}
+
+/*
+ * Everything else (cards and the nav, which hold content, and controls that
+ * mount after the first load) stays on screen and cross-fades from the CSS
+ * look to the glass instead of switching in one frame. Layered:
+ * a host's own `transition-*` utility still wins. The kit lifts transitions
+ * itself while it reads a host's colours.
+ */
+@layer components {
+  [data-glass-host] {
+    transition-property: background-color, border-color, box-shadow, color, -webkit-backdrop-filter, backdrop-filter;
+    transition-duration: 0.35s;
+    transition-timing-function: var(--ease-out-soft);
+  }
+
+  [data-glass-host] > canvas[aria-hidden] {
+    transition: opacity 0.35s var(--ease-out-soft);
+  }
+
+  [data-glass-host]:not([data-glass-ready]) > canvas[aria-hidden] {
+    opacity: 0;
+  }
 }
 
 /* Respect the user's motion preference for every CSS animation/transition. */
