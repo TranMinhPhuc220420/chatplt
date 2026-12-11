@@ -27,9 +27,11 @@ Glass draws with WebGL2 in every current browser. On first load, glass buttons a
 | Name, handle, email, socials, project metadata (slug, metric, stack, year, cover) | `src/content/site.ts` |
 | All UI copy, per language | `src/i18n/dictionaries/en.ts`, `ja.ts` (`ja` is type-checked against `en`, so a missing key fails the build) |
 | Case study bodies | `src/content/projects/<slug>.<lang>.mdx` |
+| Blog posts: metadata (slug, date, category, reading time, cover, title/summary per locale) | `src/content/blog.ts` |
+| Blog post bodies | `src/content/blog/<slug>.<lang>.mdx` |
 | Public URL (canonical, sitemap, OG) | `NEXT_PUBLIC_SITE_URL` |
 
-The projects, metrics and case studies are **placeholders**. Replace them before publishing.
+The projects, metrics, case studies and blog posts are **placeholders**. Replace them before publishing.
 
 ## Features
 
@@ -50,6 +52,18 @@ To add a locale, add it to `src/i18n/config.ts`, add a dictionary typed as `Dict
 - Bodies are plain `.mdx` files compiled by `@next/mdx`. Typography is mapped in `src/mdx-components.tsx`.
 - Unknown slugs return 404.
 - In Japanese MDX, don't hard-wrap paragraphs. A line break renders as a space, which is wrong in Japanese.
+
+### Blog (MDX)
+
+Modeled on Apple Newsroom.
+
+- `/[lang]/blog`: masthead, a featured story on a Liquid Glass panel, then a grid of posts with category filters (client-side, animated with Motion).
+- `/[lang]/blog/[slug]`: category and date, headline, lede, share row (X, LinkedIn, Facebook, copy link), cover, MDX body and "More from the blog" (same category first).
+- `/[lang]/blog/rss.xml`: an RSS 2.0 feed per locale, prerendered at build time.
+- Posts emit `BlogPosting` JSON-LD and are listed in the sitemap with their dates.
+- Unknown slugs return a real 404 (`src/proxy.ts` handles them, as it does for case studies).
+
+To add a post, add an entry at the top of `posts` in `src/content/blog.ts` (newest first; the first one is featured), then add one `.mdx` file per locale. Categories are in `blogCategories`; their labels are in `dict.blog.categories`.
 
 ### Contact form
 
@@ -242,9 +256,14 @@ src/
 │       ├── not-found.tsx        # Localized 404 (next/root-params)
 │       ├── [...rest]/page.tsx   # Routes unknown paths to the localized 404
 │       ├── projects/[slug]/page.tsx   # MDX case study
+│       ├── blog/page.tsx        # Blog index (featured + filterable grid)
+│       ├── blog/[slug]/page.tsx # Blog post (MDX)
+│       ├── blog/rss.xml/route.ts # RSS feed per locale
 │       └── chat/                # layout.tsx (ChatApp), page.tsx, [id]/page.tsx
 ├── content/
 │   ├── site.ts                  # Personal details + project metadata
+│   ├── blog.ts                  # Blog post metadata + categories
+│   ├── blog/*.{en,ja}.mdx       # Blog post bodies
 │   └── projects/*.{en,ja}.mdx   # Case study bodies
 ├── i18n/
 │   ├── config.ts                # Locales, names, BCP-47 tags
@@ -255,6 +274,7 @@ src/
 │   ├── liquid-glass/            # Liquid Glass UI kit, vendored verbatim (do not edit)
 │   ├── glass/                   # Site wrappers on the kit: GlassNav, GlassButton, GlassCard
 │   ├── sections/                # Hero, Features, Projects, ScrollStory, Footer
+│   ├── blog/                    # PostCard, FeaturedPostCard, BlogIndex (filters), ShareBar
 │   ├── chat/                    # ChatApp, ChatSidebar, ChatThread, MessageView, Markdown, Composer, icons
 │   ├── contact/ContactForm.tsx
 │   ├── theme/ThemeSwitch.tsx

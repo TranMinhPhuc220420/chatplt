@@ -1,0 +1,36 @@
+{/* Sample post: replace with your own writing. */}
+
+When the backend is Python and the frontend is TypeScript, the API contract is the
+easiest thing to break. We stopped writing that contract twice.
+
+## The idea
+
+FastAPI already publishes an OpenAPI schema from your Pydantic models. Treat it as
+the source of truth and generate the TypeScript client from it.
+
+## The pipeline
+
+1. CI starts the API and saves `openapi.json`.
+2. A generator turns it into typed fetch functions.
+3. The Next.js build type-checks against the fresh client.
+
+```ts
+const { data, error } = await api.GET("/orders/{id}", {
+  params: { path: { id } },
+});
+```
+
+Rename a field in Python, and the frontend build fails with the exact line to fix.
+
+## Rules that keep it honest
+
+- **Never edit generated code.** Change the Pydantic model instead.
+- **Version breaking changes** behind a new path, not a flag.
+- **Commit the schema**, so pull requests show contract changes in the diff.
+
+> The best bug report is a red build before anyone opens the app.
+
+## Was it worth it?
+
+The class of bugs where the UI shows `undefined` because a field was renamed simply
+disappeared. Code review got shorter too: reviewers read the schema diff first.

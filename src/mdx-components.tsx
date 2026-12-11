@@ -19,6 +19,12 @@ const components: MDXComponents = {
       {...props}
     />
   ),
+  pre: (props) => (
+    <pre
+      className="mb-8 overflow-x-auto rounded-card bg-canvas-alt p-6 font-mono text-[14px] leading-relaxed text-ink [&_code]:bg-transparent [&_code]:p-0 [&_code]:text-inherit"
+      {...props}
+    />
+  ),
   code: (props) => <code className="rounded-md bg-hairline/40 px-1.5 py-0.5 font-mono text-[0.9em] text-ink" {...props} />,
   hr: () => <hr className="my-16 border-hairline" />,
 };

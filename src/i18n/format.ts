@@ -18,3 +18,17 @@ export function formatNodes(template: string, vars: Record<string, ReactNode>): 
     return createElement(Fragment, { key: i }, value);
   });
 }
+
+/**
+ * Format an ISO date (YYYY-MM-DD) for a BCP 47 locale tag, e.g.
+ * "November 24, 2026" / "2026年11月24日". Pinned to UTC so the server and
+ * the browser always agree on the day.
+ */
+export function formatDate(iso: string, localeTag: string): string {
+  return new Intl.DateTimeFormat(localeTag, {
+    year: "numeric",
+    month: "long",
+    day: "numeric",
+    timeZone: "UTC",
+  }).format(new Date(`${iso}T00:00:00Z`));
+}

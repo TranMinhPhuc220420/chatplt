@@ -1,0 +1,41 @@
+{/* Sample post: replace with your own writing. */}
+
+A FastAPI service on Cloud Run was fast once warm, but the first request after a
+quiet period took over four seconds. Five changes brought the p95 of that first
+request under 900 ms.
+
+## 1. Measure the cold path on its own
+
+Cloud Run logs a startup latency per instance. We split dashboards into cold and
+warm requests; averages had been hiding the problem.
+
+## 2. Import less at startup
+
+The app imported an ML SDK and a PDF library at module level. Moving them behind
+the endpoints that use them cut **1.6 s** of import time.
+
+```python
+@router.post("/extract")
+async def extract(file: UploadFile):
+    from pdf_tools import parse  # loaded on first use only
+    return parse(await file.read())
+```
+
+## 3. Turn on startup CPU boost
+
+One flag, `--cpu-boost`, gives the container extra CPU while it starts. Free speed.
+
+## 4. Keep one instance warm where it matters
+
+`--min-instances=1` on the customer-facing service only. The batch services stay at
+zero and cost nothing at night.
+
+## 5. Make the image smaller
+
+A slim base image and a multi-stage build took the image from 1.2 GB to 180 MB,
+which also made deploys faster.
+
+## Results
+
+- First-request p95: **4.1 s → 860 ms**
+- Monthly cost: up by the price of one small instance

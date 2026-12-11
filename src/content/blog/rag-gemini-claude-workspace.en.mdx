@@ -1,0 +1,46 @@
+{/* Sample post: replace with your own writing. */}
+
+Most retrieval-augmented assistants look great in a demo and quietly die in week two.
+This one is still used every morning by a support team in Tokyo. Here is what made
+the difference.
+
+## Start from the inbox, not the model
+
+The team lived in Gmail and Google Docs. So the assistant lives there too: a
+Workspace add-on that drafts a reply next to the thread, with the sources it used.
+Nobody had to learn a new tool.
+
+## Retrieval is the product
+
+We spent more time on retrieval than on prompts:
+
+- **Chunk by meaning**, not by size: one FAQ answer or one policy section per chunk.
+- **Hybrid search**: BM25 for product codes and Japanese proper nouns, embeddings for everything else.
+- **Freshness**: a Drive webhook re-indexes a doc within a minute of an edit.
+
+> If the right paragraph isn't in the context, no model can save you.
+
+## Two models, one contract
+
+Gemini handles the high-volume first draft; Claude reviews drafts that touch billing
+or contracts. Both sit behind the same typed interface:
+
+```python
+class DraftResult(BaseModel):
+    body: str
+    sources: list[SourceRef]
+    confidence: float
+```
+
+Swapping a provider is a config change, not a rewrite.
+
+## Measure what the team feels
+
+We tracked one number the team cared about: time to first response. It fell by
+**62%** in the first month, and the edit rate on drafts kept falling after that.
+
+## What I would do again
+
+- Ship to five people first, and sit with them.
+- Show sources on every answer.
+- Keep a human on send, always.
