@@ -134,3 +134,10 @@ export const Spinner = () => (
     <path d="M17 10a7 7 0 0 0-7-7" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" />
   </svg>
 );
+
+export const SearchIcon = () => (
+  <Icon className="size-4 shrink-0">
+    <circle cx="8.75" cy="8.75" r="5.25" />
+    <path d="m12.75 12.75 3.75 3.75" />
+  </Icon>
+);

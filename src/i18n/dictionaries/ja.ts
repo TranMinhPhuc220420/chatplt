@@ -163,6 +163,8 @@ const ja: Dictionary = {
     newChat: "新しいチャット",
     history: "チャット履歴",
     emptyHistory: "会話はここに表示されます。",
+    search: "チャットを検索",
+    noResults: "「{query}」に一致するチャットはありません。",
     groups: { today: "今日", yesterday: "昨日", week: "過去 7 日間", older: "それ以前" },
     options: "「{title}」のオプション",
     rename: "名前を変更",

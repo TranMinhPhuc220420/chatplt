@@ -165,6 +165,8 @@ const en = {
     newChat: "New chat",
     history: "Chats",
     emptyHistory: "Your conversations will appear here.",
+    search: "Search chats",
+    noResults: "No chats match “{query}”.",
     groups: { today: "Today", yesterday: "Yesterday", week: "Previous 7 days", older: "Older" },
     options: "Options for {title}",
     rename: "Rename",

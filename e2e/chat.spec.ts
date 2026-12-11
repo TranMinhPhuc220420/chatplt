@@ -83,6 +83,41 @@ test.describe("chat", () => {
     await expect(page).toHaveURL(/\/en\/chat$/);
   });
 
+  test("sidebar searches history and never scrolls sideways", async ({ page }) => {
+    const now = Date.now();
+    const seed = ["Refund policy", "API rate limits", "Quarterly roadmap"].map((title, i) => ({
+      id: `seed-${i}`,
+      title,
+      createdAt: now - i * 1000,
+      updatedAt: now - i * 1000,
+      messages: [{ id: `m-${i}`, role: "user", parts: [{ type: "text", text: title }] }],
+    }));
+    await page.addInitScript((list) => localStorage.setItem("chat:conversations:v1", JSON.stringify(list)), seed);
+    await gotoReady(page, "/en/chat/seed-0");
+
+    const sidebar = page.locator("#chat-sidebar");
+    if (await sidebar.evaluate((el) => (el as HTMLElement).inert)) {
+      await page.getByRole("button", { name: "Open sidebar" }).click();
+    }
+    const history = page.getByRole("navigation", { name: "Chats" });
+    await expect(history.getByRole("link")).toHaveCount(3);
+
+    // The glass "…" buttons paint past their box; that must not become a sideways scroll.
+    await history.hover();
+    await page.mouse.wheel(200, 0);
+    expect(await history.evaluate((el) => [getComputedStyle(el).overflowX, el.scrollLeft])).toEqual(["hidden", 0]);
+
+    const search = page.getByRole("searchbox", { name: "Search chats" });
+    await search.fill("rate");
+    await expect(history.getByRole("link")).toHaveCount(1);
+    await expect(history.getByRole("link", { name: "API rate limits" })).toBeVisible();
+    await search.fill("nothing here");
+    await expect(history.getByText("No chats match “nothing here”.")).toBeVisible();
+    await search.press("Escape");
+    await expect(search).toHaveValue("");
+    await expect(history.getByRole("link")).toHaveCount(3);
+  });
+
   test("unknown conversation id shows a not-found state", async ({ page }) => {
     await gotoReady(page, "/en/chat/does-not-exist");
     await expect(page.getByText("This conversation doesn't exist on this device.")).toBeVisible();

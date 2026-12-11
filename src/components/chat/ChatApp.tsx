@@ -1,7 +1,7 @@
 "use client";
 
 import { generateId } from "ai";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { GlassButton } from "@/components/liquid-glass/glass-button";
 import { GlassSelect } from "@/components/liquid-glass/glass-select";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
@@ -28,6 +28,35 @@ function idFromPath(pathname: string): string | null {
     return raw;
   }
 }
+
+/**
+ * Whether the desktop sidebar is open, remembered in localStorage. Through
+ * useSyncExternalStore: the route is prerendered, so the server (and the first
+ * client render) assume "open" and the saved value applies right after.
+ */
+const SIDEBAR_KEY = "chat:sidebar:v1";
+const sidebarListeners = new Set<() => void>();
+const sidebarPref = {
+  subscribe(listener: () => void) {
+    sidebarListeners.add(listener);
+    return () => void sidebarListeners.delete(listener);
+  },
+  get(): boolean {
+    try {
+      return localStorage.getItem(SIDEBAR_KEY) !== "closed";
+    } catch {
+      return true;
+    }
+  },
+  set(open: boolean) {
+    try {
+      localStorage.setItem(SIDEBAR_KEY, open ? "open" : "closed");
+    } catch {
+      // Storage disabled: fall back to the default on the next read.
+    }
+    sidebarListeners.forEach((l) => l());
+  },
+};
 
 const modelOptions = chatModels.map((m) => ({ value: m.id, label: m.label }));
 
@@ -69,11 +98,19 @@ export function ChatApp({ lang, dict, languageLabel }: ChatAppProps) {
   const [model, setModel] = useChatModel();
 
   const isDesktop = useMediaQuery("(min-width: 768px)");
-  const [desktopOpen, setDesktopOpen] = useState(true);
+  const desktopOpen = useSyncExternalStore(sidebarPref.subscribe, sidebarPref.get, () => true);
   const [mobileOpen, setMobileOpen] = useState(false);
+  // Off until the saved sidebar state is applied, so a closed sidebar doesn't
+  // slide shut on every load.
+  const [animate, setAnimate] = useState(false);
   const sidebarVisible = isDesktop ? desktopOpen : mobileOpen;
 
-  const toggleSidebar = () => (isDesktop ? setDesktopOpen((o) => !o) : setMobileOpen((o) => !o));
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => setAnimate(true));
+    return () => cancelAnimationFrame(frame);
+  }, []);
+
+  const toggleSidebar = () => (isDesktop ? sidebarPref.set(!desktopOpen) : setMobileOpen((o) => !o));
 
   useEffect(() => {
     if (!mobileOpen) return;
@@ -86,11 +123,28 @@ export function ChatApp({ lang, dict, languageLabel }: ChatAppProps) {
     document.title = current ? `${current.title} — ${dict.title}` : dict.title;
   }, [current, dict.title]);
 
+  // ⌘/Ctrl + Shift + O starts a new chat, as in most chat apps.
+  const newChatRef = useRef<() => void>(() => {});
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.shiftKey && e.key.toLowerCase() === "o") {
+        e.preventDefault();
+        newChatRef.current();
+      }
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, []);
+
   const newChat = () => {
     setDraftId(generateId());
     if (routeId) navigate(`/${lang}/chat`);
     setMobileOpen(false);
   };
+
+  useEffect(() => {
+    newChatRef.current = newChat;
+  });
 
   const open = (id: string) => {
     if (id !== routeId) navigate(`/${lang}/chat/${encodeURIComponent(id)}`);
@@ -139,16 +193,22 @@ export function ChatApp({ lang, dict, languageLabel }: ChatAppProps) {
 
   return (
     <div className="flex h-dvh overflow-hidden bg-canvas text-ink">
-      {mobileOpen && (
-        <div aria-hidden className="fixed inset-0 z-30 bg-black/40 md:hidden" onClick={() => setMobileOpen(false)} />
-      )}
+      <div
+        aria-hidden
+        onClick={() => setMobileOpen(false)}
+        className={cn(
+          "fixed inset-0 z-30 bg-black/40 transition-opacity duration-300 md:hidden",
+          mobileOpen ? "opacity-100" : "pointer-events-none opacity-0",
+        )}
+      />
 
       <aside
         id="chat-sidebar"
         inert={!sidebarVisible}
         className={cn(
-          "fixed inset-y-0 left-0 z-40 shrink-0 transition-[translate,margin] duration-300 ease-apple md:static md:z-auto md:translate-x-0",
-          mobileOpen ? "translate-x-0" : "-translate-x-full",
+          "fixed inset-y-0 left-0 z-40 shrink-0 overflow-hidden ease-apple md:static md:z-auto md:translate-x-0",
+          animate && "transition-[translate,margin] duration-300 motion-reduce:transition-none",
+          mobileOpen ? "translate-x-0 shadow-2xl md:shadow-none" : "-translate-x-full",
           desktopOpen ? "md:ml-0" : "md:-ml-[272px]",
         )}
       >
@@ -169,7 +229,7 @@ export function ChatApp({ lang, dict, languageLabel }: ChatAppProps) {
 
       <main className="flex min-w-0 flex-1 flex-col">
         {/* One 48px row: the select sets the height, the buttons take `lg`. */}
-        <header className="flex h-16 shrink-0 items-center gap-2 px-3">
+        <header className="flex h-16 shrink-0 items-center gap-2 px-3 md:px-4">
           <GlassIconButton
             size="lg"
             label={dict.openSidebar}
@@ -181,11 +241,15 @@ export function ChatApp({ lang, dict, languageLabel }: ChatAppProps) {
             <SidebarIcon />
           </GlassIconButton>
           <ModelPicker dict={dict} value={model} onChange={setModel} />
+          {/* The open conversation, so a closed sidebar still says where you are. */}
+          <p className="hidden min-w-0 flex-1 truncate px-2 text-center text-[14px] font-medium text-ink-secondary md:block">
+            {routeId && current ? current.title : ""}
+          </p>
           <GlassIconButton
             size="lg"
             label={dict.newChat}
             onClick={newChat}
-            className={cn("ml-auto", desktopOpen && "md:hidden")}
+            className={cn("ml-auto md:ml-0", desktopOpen && "md:hidden")}
           >
             <NewChatIcon />
           </GlassIconButton>
