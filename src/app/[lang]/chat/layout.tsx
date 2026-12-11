@@ -32,6 +32,10 @@ export default async function ChatLayout({ children }: LayoutProps<"/[lang]/chat
         server, so the route prerenders fully. If a dynamic hook sneaks in,
         the build fails loudly instead of the Worker silently serving a shell.
       */}
+      {/* Without JS the glass never draws: show the CSS look instead of hiding it (useGlassBoot). */}
+      <noscript>
+        <style>{"[data-glass-boot] [data-glass-host]{opacity:1!important}"}</style>
+      </noscript>
       <ChatApp lang={lang} dict={dict.chat} languageLabel={dict.footer.language} />
       {children}
     </>
