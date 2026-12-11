@@ -18,7 +18,7 @@ npm run lint && npm run typecheck
 npm run test:e2e             # Playwright, against the production build
 ```
 
-Glass draws with WebGL2 in every current browser. Before its first frame, or without WebGL2, each component keeps its plain CSS look.
+Glass draws with WebGL2 in every current browser. On first load, glass buttons and links stay hidden until their first frame and then fade in as glass (`GlassGate`, at most 1.5 s); cards and controls mounted later cross-fade from their CSS look instead. Without WebGL2 each component keeps its plain CSS look.
 
 ## Make it yours
 
@@ -306,6 +306,7 @@ Rules of thumb:
 ## Technical notes
 
 - **SSR:** the kit's files are client components. The server renders each one with its CSS look, and the WebGL glass replaces it after hydration, so there is no mismatch.
+- **First frame:** `<body data-glass-gate>` hides glass controls until they draw; `components/glass/GlassGate.tsx` marks each one `data-glass-shown` when it does and lifts the gate once all on screen have drawn (1.5 s at most, at once without WebGL2; `<noscript>` keeps them visible). Opacity is on the control, never an ancestor, because the kit leaves transparent elements out of its picture of the page.
 - **Theme:** `dark:` is a custom variant that follows `<html data-theme>` (and the OS when no theme is pinned), so the kit's CSS fallback matches the theme switch.
 - **Reduced motion:** `MotionConfig reducedMotion="user"` is set globally. CSS animations are switched off. `ScrollStory` falls back to a static stacked layout, and the kit's springs stand still.
 - **Performance:** one WebGL2 context draws every glass surface, and it stops completely when nothing moves. The backdrops are still and filter-free. In headless Chromium (software rendering, 1440×900), the home page went from about 16 fps to about 60 fps, idle and while scrolling, after moving from `liquid-glass-react` (13 SVG filters and animated `blur()` blobs) to this kit.

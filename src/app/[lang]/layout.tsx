@@ -3,6 +3,7 @@ import type { Metadata, Viewport } from "next";
 import { Inter } from "next/font/google";
 import { notFound } from "next/navigation";
 import { lang as rootLang } from "next/root-params";
+import { GlassGate } from "@/components/glass/GlassGate";
 import { MotionProvider } from "@/components/motion/MotionProvider";
 import { site } from "@/content/site";
 import { hasLocale, locales } from "@/i18n/config";
@@ -44,8 +45,14 @@ export default async function RootLayout({ children }: LayoutProps<"/[lang]">) {
     <html lang={lang} className={inter.variable} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeBootScript }} />
+        {/* Without JS the glass never draws: keep the CSS look of glass controls visible (GlassGate). */}
+        <noscript>
+          <style>{"[data-glass-gate] [data-glass-host]{opacity:1!important}"}</style>
+        </noscript>
       </head>
-      <body>
+      {/* Glass controls stay hidden until their first frame; GlassGate lifts this without WebGL2. */}
+      <body data-glass-gate="">
+        <GlassGate />
         <MotionProvider>{children}</MotionProvider>
         {/* Vercel Web Analytics only exists on Vercel; elsewhere its script would 404. */}
         {process.env.VERCEL && <Analytics />}
