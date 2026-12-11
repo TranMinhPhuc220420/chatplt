@@ -24,14 +24,10 @@ export const test = base.extend<{ consoleErrors: string[] }>({
 
 export { expect };
 
-/** Liquid surfaces mount client-side; this is the library's warp layer. */
-export const LIQUID = ".glass__warp";
+/** A Liquid Glass UI host once its first WebGL frame is drawn (before that: CSS look). */
+export const LIQUID = "[data-glass-host][data-glass-ready]";
 
-/**
- * Navigate and wait until client-only glass has mounted. Before that, the
- * in-flow ghost copy is the interactive one; after, it turns inert and the
- * overlay takes over — so interacting too early races that swap.
- */
+/** Navigate and wait for the network to settle (glass draws client-side). */
 export async function gotoReady(page: Page, url: string) {
   const res = await page.goto(url);
   await page.waitForLoadState("networkidle");

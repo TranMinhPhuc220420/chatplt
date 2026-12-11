@@ -1,6 +1,4 @@
-"use client";
-
-import { useRef, type CSSProperties } from "react";
+import type { CSSProperties } from "react";
 import { GlassButton } from "@/components/glass/GlassButton";
 import { MeshBackdrop } from "@/components/visuals/MeshBackdrop";
 import { site } from "@/content/site";
@@ -16,14 +14,10 @@ interface HeroProps {
 }
 
 export function Hero({ dict, description }: HeroProps) {
-  // The CTAs react to the cursor anywhere in the hero, not only on hover.
-  const sectionRef = useRef<HTMLElement>(null);
-
   return (
     <section
       id="top"
-      ref={sectionRef}
-      data-nav-theme="dark"
+     
       className="relative isolate flex min-h-[100svh] items-center justify-center overflow-hidden bg-[#07070c] text-white"
     >
       <MeshBackdrop />
@@ -50,15 +44,14 @@ export function Hero({ dict, description }: HeroProps) {
           {description}
         </p>
 
-        {/* Transform only, no opacity: these wrap glass surfaces. */}
         <div
           className="animate-rise mt-12 flex flex-wrap items-center justify-center gap-4"
           style={delay(0.6)}
         >
-          <GlassButton href="#projects" variant="primary" mouseContainer={sectionRef}>
+          <GlassButton href="#projects" variant="primary">
             {dict.primaryCta}
           </GlassButton>
-          <GlassButton href="#contact" variant="secondary" mouseContainer={sectionRef}>
+          <GlassButton href="#contact" variant="secondary">
             {dict.secondaryCta}
             <span aria-hidden>→</span>
           </GlassButton>

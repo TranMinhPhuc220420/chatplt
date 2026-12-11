@@ -1,5 +1,5 @@
-import { GlassSurface } from "@/components/glass/GlassSurface";
 import { Reveal } from "@/components/motion/Reveal";
+import { GlassCard } from "@/components/liquid-glass/glass-card";
 import { CoverArt } from "@/components/visuals/CoverArt";
 import { projects, type ProjectMeta, type ProjectSlug } from "@/content/site";
 import type { Locale } from "@/i18n/config";
@@ -35,17 +35,8 @@ function ProjectTile({ project, copy, dict, href, featured }: TileProps) {
       </div>
 
       <div className="absolute inset-x-4 bottom-4 md:inset-x-6 md:bottom-6">
-        <GlassSurface
-          className="w-full"
-          cornerRadius={28}
-          tintClassName="bg-black/20"
-          displacementScale={56}
-          blurAmount={0.3}
-          saturation={160}
-          aberrationIntensity={1.5}
-          elasticity={0.03}
-          liquid="desktop"
-        >
+        {/* Text colour follows the tone the glass settles on over each cover. */}
+        <GlassCard className="w-full">
           <div
             className={cn(
               "flex flex-col gap-4 p-6 md:p-8",
@@ -54,12 +45,12 @@ function ProjectTile({ project, copy, dict, href, featured }: TileProps) {
           >
             <div className="flex flex-col gap-2">
               <h3 className="text-title">{copy.title}</h3>
-              <p className="max-w-[520px] text-body text-white/85">{copy.summary}</p>
+              <p className="max-w-[520px] text-body opacity-85">{copy.summary}</p>
               <ul className="mt-2 flex flex-wrap gap-2" aria-label={dict.stackLabel}>
                 {project.tags.map((tag) => (
                   <li
                     key={tag}
-                    className="rounded-full bg-white/15 px-3 py-1 text-fine font-medium text-white/90"
+                    className="rounded-full bg-current/10 px-3 py-1 text-fine font-medium"
                   >
                     {tag}
                   </li>
@@ -68,13 +59,13 @@ function ProjectTile({ project, copy, dict, href, featured }: TileProps) {
             </div>
             <a
               href={href}
-              className="shrink-0 text-body font-medium whitespace-nowrap text-white hover:underline"
+              className="shrink-0 text-body font-medium whitespace-nowrap hover:underline"
             >
               {dict.readMore} <span aria-hidden>›</span>
               <span className="sr-only"> {format(dict.readMoreSr, { title: copy.title })}</span>
             </a>
           </div>
-        </GlassSurface>
+        </GlassCard>
       </div>
     </article>
   );
@@ -82,7 +73,7 @@ function ProjectTile({ project, copy, dict, href, featured }: TileProps) {
 
 export function Projects({ lang, dict }: { lang: Locale; dict: ProjectsDict }) {
   return (
-    <section id="projects" data-nav-theme="light" className="bg-canvas py-32 text-ink">
+    <section id="projects" className="bg-canvas py-32 text-ink">
       <div className="mx-auto max-w-apple-wide px-6">
         <Reveal className="mx-auto mb-16 max-w-apple text-center">
           <p className="mb-4 text-lede font-semibold text-accent-ink">{dict.eyebrow}</p>

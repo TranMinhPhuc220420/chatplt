@@ -1,10 +1,8 @@
-"use client";
-
 import type { ReactNode } from "react";
+import { GlassCard as KitGlassCard } from "@/components/liquid-glass/glass-card";
 import { cn } from "@/lib/cn";
-import { GlassSurface, type GlassSurfaceProps } from "./GlassSurface";
 
-interface GlassCardProps extends Pick<GlassSurfaceProps, "tone" | "mode" | "displacementScale"> {
+interface GlassCardProps {
   icon?: ReactNode;
   eyebrow?: string;
   title: string;
@@ -12,35 +10,16 @@ interface GlassCardProps extends Pick<GlassSurfaceProps, "tone" | "mode" | "disp
   className?: string;
 }
 
-/** Feature card on a liquid glass surface. Fills its grid cell. */
-export function GlassCard({
-  icon,
-  eyebrow,
-  title,
-  children,
-  className,
-  tone = "dark",
-  mode = "standard",
-  displacementScale = 48,
-}: GlassCardProps) {
+/**
+ * Feature card on Liquid Glass UI's frosted card. Fills its grid cell. Text
+ * colour follows the tone the glass settles on, so it is never forced here.
+ */
+export function GlassCard({ icon, eyebrow, title, children, className }: GlassCardProps) {
   return (
-    <GlassSurface
-      className={cn("h-full w-full", className)}
-      tone={tone}
-      mode={mode}
-      cornerRadius={28}
-      displacementScale={displacementScale}
-      blurAmount={0.25}
-      saturation={150}
-      aberrationIntensity={1.5}
-      // Big surfaces look odd when they stretch, keep them almost rigid.
-      elasticity={0.04}
-      // Many large refracting cards are expensive on phones: CSS glass there.
-      liquid="desktop"
-    >
+    <KitGlassCard className={cn("h-full w-full", className)}>
       <article className="flex h-full flex-col gap-4 p-8">
         {icon && (
-          <div className="flex size-12 items-center justify-center rounded-2xl bg-white/15 text-2xl">
+          <div className="flex size-12 items-center justify-center rounded-2xl bg-current/10 text-2xl">
             {icon}
           </div>
         )}
@@ -52,6 +31,6 @@ export function GlassCard({
           <p className="text-body opacity-80">{children}</p>
         </div>
       </article>
-    </GlassSurface>
+    </KitGlassCard>
   );
 }

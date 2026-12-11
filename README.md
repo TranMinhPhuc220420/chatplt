@@ -2,7 +2,7 @@
 
 A personal landing page with an Apple-inspired UI and a Liquid Glass effect.
 
-**Stack:** Next.js 16 (App Router, Cache Components) · [AI SDK](https://ai-sdk.dev) 7 (chat) · React 19 · TypeScript · Tailwind CSS 4 · [liquid-glass-react](https://github.com/rdev/liquid-glass-react) 1.1 · [Motion](https://motion.dev) 15
+**Stack:** Next.js 16 (App Router, Cache Components) · [AI SDK](https://ai-sdk.dev) 7 (chat) · React 19 · TypeScript · Tailwind CSS 4 · [Liquid Glass UI](https://liquidglass.onemorethink.dev/docs) 3.4 (beta, vendored) · [Motion](https://motion.dev) 15
 
 ## Run it
 
@@ -18,7 +18,7 @@ npm run lint && npm run typecheck
 npm run test:e2e             # Playwright, against the production build
 ```
 
-To test the CSS fallback in Chrome (the surface Safari and Firefox get), open `http://localhost:3000/en?glass=off`.
+Glass draws with WebGL2 in every current browser. Before its first frame, or without WebGL2, each component keeps its plain CSS look.
 
 ## Make it yours
 
@@ -158,7 +158,7 @@ data: [DONE]
 
 | Section | Background | Notes |
 |---|---|---|
-| Nav | floating | Liquid glass capsule. Switches to dark text over light sections (`data-nav-theme`) unless the dark theme is active. Below `md` it opens a CSS-glass menu with a language row (Escape closes it). |
+| Nav | floating | Glass capsule (`GlassCard`). Text follows the tone the glass settles on over each section. Below `md` it opens a glass menu with a language row (Escape closes it). |
 | Hero | gradient mesh | Entrance runs in CSS so the text paints on the first frame (good LCP). |
 | Features | black + mesh | 6 glass cards. |
 | Projects | canvas | Case study tiles with a glass info panel over cover art. Each links to its MDX page. |
@@ -215,7 +215,7 @@ gcloud run deploy liquid-glass-landing \
 - `e2e/landing.spec.ts` (Playwright) runs on desktop Chromium and a Pixel 7. Every test fails on any console error or hydration warning. It covers:
   - both locales, the `Accept-Language` and cookie redirects, and the language switch keeping the path
   - localized 404s
-  - liquid vs `?glass=off` fallback, and the ghost copy staying out of the tab order
+  - glass drawing in WebGL, with its canvas kept out of the accessibility tree
   - reduced-motion story
   - MDX case study, plus 404 for unknown slugs
   - Japanese OG image
@@ -252,7 +252,8 @@ src/
 │   ├── dictionaries/en.ts, ja.ts
 │   └── format.ts                # {placeholder} interpolation (strings or React nodes)
 ├── components/
-│   ├── glass/                   # GlassSurface (core), GlassNav, GlassButton, GlassCard
+│   ├── liquid-glass/            # Liquid Glass UI kit, vendored verbatim (do not edit)
+│   ├── glass/                   # Site wrappers on the kit: GlassNav, GlassButton, GlassCard
 │   ├── sections/                # Hero, Features, Projects, ScrollStory, Footer
 │   ├── chat/                    # ChatApp, ChatSidebar, ChatThread, MessageView, Markdown, Composer, icons
 │   ├── contact/ContactForm.tsx
@@ -261,7 +262,7 @@ src/
 │   ├── motion/                  # Reveal, MotionProvider
 │   ├── visuals/                 # MeshBackdrop, CoverArt
 │   └── SkipLink.tsx
-├── hooks/                       # useLiquidGlassSupport, useMediaQuery, usePrefersReducedMotion, useTheme
+├── hooks/                       # useMediaQuery, usePrefersReducedMotion, useTheme
 └── lib/
     ├── actions/contact.ts       # Server Action: validate, rate limit, send
     ├── chat/                    # types, models, store (localStorage), useChatModel
@@ -273,46 +274,38 @@ scripts/start-standalone.mjs     # Runs the standalone build locally
 Dockerfile, .dockerignore, .env.example, .github/workflows/ci.yml
 ```
 
-## Glass props
+## Glass (Liquid Glass UI)
 
-Every glass component goes through `GlassSurface`. Pass these props to it, or change the defaults in `GlassButton`, `GlassCard` and `GlassNav`.
+The glass comes from [Liquid Glass UI](https://liquidglass.onemorethink.dev/docs) (MIT, [repo](https://github.com/bilalgursen/liquid-glass)). It is a set of React components drawn by one shared WebGL2 context. They are copy-paste components, not an npm package: the files live in `src/components/liquid-glass/`.
 
-| Prop | Default | Effect |
+- **Do not edit the kit.** Its look lives in exact shader constants. Customise through props and classes. ESLint ignores the folder.
+- **Update it** by re-copying the folder from the registry (`npx shadcn@4.24.1 add https://liquidglass.onemorethink.dev/r/liquid-glass.json`, or by hand from the repo). It needs `@ui-sdk/core` and `@ui-sdk/react` at the exact versions in `package.json`.
+- **Docs for agents:** https://liquidglass.onemorethink.dev/llms-full.txt
+
+Where it is used:
+
+| Site component | Kit component | Notes |
 |---|---|---|
-| `displacementScale` | `70` | How strongly the edges bend what is behind them. 40–90 looks good. Halved when `overLight`. |
-| `blurAmount` | `0.0625` | Frost. Blur in px = `4 + blurAmount × 32` (`12 + …` when `overLight`). |
-| `saturation` | `140` | Backdrop saturation, in %. |
-| `aberrationIntensity` | `2` | Chromatic aberration (color fringing) at the edges. |
-| `elasticity` | `0.15` | How far the glass stretches toward the cursor. `0` = rigid. Forced to `0` under reduced motion. |
-| `cornerRadius` | `999` | Radius in px. `999` gives a pill. |
-| `mode` | `"standard"` | `"standard"`, `"polar"`, `"prominent"` or `"shader"` (most accurate, least stable). |
-| `overLight` | `false` | For bright backdrops: dark tint and a stronger shadow. |
-| `mouseContainer` | glass itself | A ref to the element whose mouse movement drives the effect. The hero uses the whole section. |
-| `interactive` | `false` | Shows the library's hover and press highlights. |
-| `tone` | `"dark"` | `GlassSurface` only. Text color and fallback tint: `dark` gives white text, `light` gives ink text. |
-| `tintClassName` | — | `GlassSurface` only. Tailwind background tint, e.g. `bg-accent/60`. |
-| `liquid` | `"always"` | `GlassSurface` only. `"desktop"` uses the CSS fallback on small or touch screens, to save GPU. Cards and project panels use it. |
+| `GlassButton` (hero CTAs, "Hire me") | `GlassButton asChild` | Keeps a real `<a>`. `primary` is tinted `bg-accent`; `secondary` is clear glass. |
+| `GlassCard` (feature cards) | `GlassCard` | Frosted; text colour follows the glass tone. |
+| `GlassNav`, mobile menu | `GlassCard` | `followGlass()` keeps the glass on the header while it slides in. |
+| Project tiles, case study hero | `GlassCard` | |
+| Story lens | `GlassCard live blur={0}` | `live`: the stage moves under it on scroll. |
 
-Example:
+Rules of thumb:
 
-```tsx
-<GlassSurface cornerRadius={32} displacementScale={90} mode="prominent" elasticity={0.2}>
-  <div className="px-8 py-6">Content</div>
-</GlassSurface>
-```
+- The glass paints its backdrop from the DOM. It sees colours, linear and radial gradients, images, text, borders and inline SVG. It does **not** see CSS filters, rotation, conic gradients or pseudo-elements. That is why `MeshBackdrop` has no `blur()` and the story stage slides instead of rotating.
+- Something that moves behind glass needs `live` (it then redraws every frame while on screen). Keep backdrops still where you can.
+- An ancestor that moves the glass (a spring, a slide-in) should call `followGlass(element)` when the move starts. `Reveal` does this for you.
+- Keep separate glass buttons 8 px or more apart, or they melt into one body.
 
 ## Technical notes
 
-- **SSR:** `liquid-glass-react` reads `navigator` while it renders, so it is loaded with `next/dynamic({ ssr: false })`. The server and the first client render output only the CSS fallback, so there is no hydration mismatch.
-- **Layout:** the library positions each of its layers with `top/left: 50%` and `translate(-50%, -50%)`. `GlassSurface` renders the content once in normal flow (the "ghost") to reserve space. It then overlays the liquid layers at the measured size and makes the ghost `invisible` and `inert`.
-- **Browser support:** full refraction needs Chromium. Safari, Firefox and iOS browsers get `.glass-fallback`: `backdrop-filter: blur() saturate()` with inset highlights.
-- **Pitfalls:**
-  - Don't animate `opacity` or `filter` on an ancestor of a glass surface. It creates a new backdrop root, so the glass loses its background. `Reveal fade={false}` moves its content without fading it.
-  - Don't `scale` an ancestor either. The library measures itself with `getBoundingClientRect`.
-  - When no ancestor is composited, Chromium paints the refracted backdrop as a square box, ignoring the corner radius. `GlassSurface` prevents this with `will-change: transform` on its wrapper.
-  - A `backdrop-filter` element inside the animated nav `<header>` lost its blur, so the mobile menu is rendered outside it.
-- **Reduced motion:** `MotionConfig reducedMotion="user"` is set globally. CSS animations are switched off. `ScrollStory` falls back to a static stacked layout, and glass elasticity is set to 0.
-- **Performance:** each glass surface is an SVG filter combined with a backdrop filter. Desktop renders 13. Phones render 4 (nav, 2 CTAs, story lens); cards use CSS glass there.
+- **SSR:** the kit's files are client components. The server renders each one with its CSS look, and the WebGL glass replaces it after hydration, so there is no mismatch.
+- **Theme:** `dark:` is a custom variant that follows `<html data-theme>` (and the OS when no theme is pinned), so the kit's CSS fallback matches the theme switch.
+- **Reduced motion:** `MotionConfig reducedMotion="user"` is set globally. CSS animations are switched off. `ScrollStory` falls back to a static stacked layout, and the kit's springs stand still.
+- **Performance:** one WebGL2 context draws every glass surface, and it stops completely when nothing moves. The backdrops are still and filter-free. In headless Chromium (software rendering, 1440×900), the home page went from about 16 fps to about 60 fps, idle and while scrolling, after moving from `liquid-glass-react` (13 SVG filters and animated `blur()` blobs) to this kit.
+- **Lighthouse:** the scores below predate the move to Liquid Glass UI; re-measure before quoting them.
 - **Lighthouse** (production build, local):
 
   | | Performance | Accessibility | Best practices | SEO |

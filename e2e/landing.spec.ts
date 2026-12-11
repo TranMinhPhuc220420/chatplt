@@ -12,18 +12,14 @@ test.describe("home", () => {
     await expect(page.getByText("こんにちは、")).toBeVisible();
   });
 
-  test("Chromium gets liquid glass; ?glass=off falls back to CSS", async ({ page }) => {
+  test("glass draws in WebGL and stays out of the accessibility tree", async ({ page }) => {
     await gotoReady(page, "/en");
     await expect(page.locator(LIQUID).first()).toBeAttached();
-
-    // The in-flow ghost copy must not be focusable when the overlay is active.
-    await page.keyboard.press("Tab");
-    const inGhost = await page.evaluate(() => !!document.activeElement?.closest("[inert]"));
-    expect(inGhost).toBe(false);
-
-    await gotoReady(page, "/en?glass=off");
-    await page.waitForLoadState("networkidle");
-    await expect(page.locator(LIQUID)).toHaveCount(0);
+    // The canvas is decoration only; the real link inside the glass gets focus.
+    await expect(page.locator("[data-glass-host] > canvas").first()).toHaveAttribute("aria-hidden", "true");
+    const cta = page.getByRole("link", { name: "View my work" });
+    await cta.focus();
+    await expect(cta).toBeFocused();
   });
 
   test("reduced motion renders the static story", async ({ page }) => {
@@ -67,12 +63,10 @@ test.describe("i18n routing", () => {
 });
 
 test.describe("case studies", () => {
-  test("project tile opens the MDX case study", async ({ page, isMobile }) => {
+  test("project tile opens the MDX case study", async ({ page }) => {
     await gotoReady(page, "/en");
-    // Tile glass mounts when scrolled into view (desktop only); wait for that swap,
-    // then use a role query, which skips the inert ghost copy kept for layout.
     await page.locator("#projects li").first().scrollIntoViewIfNeeded();
-    if (!isMobile) await expect(page.locator(`#projects ${LIQUID}`).first()).toBeAttached();
+    await expect(page.locator(`#projects ${LIQUID}`).first()).toBeAttached();
     await page.getByRole("link", { name: /AI Support Copilot/ }).first().click();
     await expect(page).toHaveURL(/\/en\/projects\/ai-support-copilot$/);
     await expect(page.getByRole("heading", { level: 1, name: "AI Support Copilot" })).toBeVisible();

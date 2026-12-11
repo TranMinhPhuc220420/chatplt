@@ -146,7 +146,7 @@ const en = {
     columns: { work: "Work", stack: "Stack", connect: "Connect" },
     whatIDo: "What I do",
     rights: "Copyright © {year} {name}. All rights reserved.",
-    builtWith: "Built with Next.js, Tailwind CSS, Motion & liquid-glass-react.",
+    builtWith: "Built with Next.js, Tailwind CSS, Motion & Liquid Glass UI.",
     theme: { label: "Appearance", system: "Auto", light: "Light", dark: "Dark" },
     language: "Language",
   },

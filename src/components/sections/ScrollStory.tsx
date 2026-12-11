@@ -6,8 +6,8 @@ import {
   useTransform,
   type MotionValue,
 } from "motion/react";
-import { useRef } from "react";
-import { GlassSurface } from "@/components/glass/GlassSurface";
+import { useRef, type ReactNode } from "react";
+import { GlassCard } from "@/components/liquid-glass/glass-card";
 import { Reveal } from "@/components/motion/Reveal";
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 import type { Dictionary } from "@/i18n/dictionaries/en";
@@ -92,18 +92,19 @@ function LensLabel({ progress, index, count, chapter, step }: ChapterProps & { s
   );
 }
 
-/** Shared crisp pattern on the stage so the lens refraction is clearly visible. */
-function StagePattern({ rotate, scale }: { rotate?: MotionValue<number>; scale?: MotionValue<number> }) {
+/**
+ * Crisp pattern on the stage so the lens refraction is clearly visible.
+ * Stripes and a ring only: Liquid Glass UI paints its backdrop from the DOM and
+ * does not see conic gradients or rotation, so the scrub slides and scales.
+ */
+function StagePattern({ x, scale }: { x?: MotionValue<string>; scale?: MotionValue<number> }) {
   return (
-    // will-change keeps this on its own compositor layer for the whole scrub.
-    // Without it Chromium re-layers it whenever the transform becomes a plain
-    // rotation, and the glass backdrop above renders unclipped for a frame.
-    <motion.div style={{ rotate, scale }} className="absolute -inset-1/4 will-change-transform">
+    <motion.div style={{ x, scale }} className="absolute -inset-1/4">
       <div
         className="absolute inset-0 opacity-40"
         style={{
           background:
-            "repeating-conic-gradient(from 0deg at 50% 50%, rgb(255 255 255 / 0.5) 0deg 6deg, transparent 6deg 18deg)",
+            "repeating-linear-gradient(60deg, rgb(255 255 255 / 0.5) 0 10px, transparent 10px 34px)",
         }}
       />
       <div className="absolute top-1/2 left-1/2 size-[46%] -translate-1/2 rounded-full border-[14px] border-white/60" />
@@ -111,16 +112,27 @@ function StagePattern({ rotate, scale }: { rotate?: MotionValue<number>; scale?:
   );
 }
 
+/**
+ * The lens: clear, unfrosted glass. `live` because the stage changes under it
+ * on every scroll frame; it only draws while on screen.
+ */
+function Lens({ children, live = false }: { children: ReactNode; live?: boolean }) {
+  return (
+    <GlassCard live={live} blur={0} tint={0.12} className="h-40 w-64 rounded-[40px]">
+      {children}
+    </GlassCard>
+  );
+}
+
 function StickyStory({ chapters, step }: { chapters: Chapter[]; step: string }) {
   const containerRef = useRef<HTMLDivElement>(null);
-  const stageRef = useRef<HTMLDivElement>(null);
   const { scrollYProgress } = useScroll({
     target: containerRef,
     offset: ["start start", "end end"],
   });
 
-  // Only the backdrop scales/rotates; the glass itself is never scaled.
-  const patternRotate = useTransform(scrollYProgress, [0, 1], [0, 120]);
+  // Only the backdrop moves; the glass itself is never scaled.
+  const patternX = useTransform(scrollYProgress, [0, 1], ["-8%", "8%"]);
   const patternScale = useTransform(scrollYProgress, [0, 0.5, 1], [1.25, 1.05, 1.15]);
   const lensY = useTransform(scrollYProgress, [0, 1], [40, -40]);
 
@@ -141,7 +153,6 @@ function StickyStory({ chapters, step }: { chapters: Chapter[]; step: string }) 
           </div>
 
           <div
-            ref={stageRef}
             className="relative mx-auto aspect-square w-full max-w-[min(520px,50svh)] overflow-hidden rounded-stage bg-night md:max-w-[min(560px,70svh)]"
           >
             {chapters.map((c, i) => (
@@ -153,23 +164,13 @@ function StickyStory({ chapters, step }: { chapters: Chapter[]; step: string }) 
                 chapter={c}
               />
             ))}
-            <StagePattern rotate={patternRotate} scale={patternScale} />
+            <StagePattern x={patternX} scale={patternScale} />
 
             <motion.div
               style={{ y: lensY }}
               className="absolute inset-0 flex items-center justify-center"
             >
-              <GlassSurface
-                className="h-40 w-64"
-                cornerRadius={40}
-                displacementScale={90}
-                blurAmount={0.05}
-                saturation={170}
-                aberrationIntensity={3}
-                elasticity={0.2}
-                mode="prominent"
-                mouseContainer={stageRef}
-              >
+              <Lens live>
                 <div className="relative h-full w-full">
                   {chapters.map((c, i) => (
                     <LensLabel
@@ -182,7 +183,7 @@ function StickyStory({ chapters, step }: { chapters: Chapter[]; step: string }) 
                     />
                   ))}
                 </div>
-              </GlassSurface>
+              </Lens>
             </motion.div>
           </div>
         </div>
@@ -209,7 +210,7 @@ function StaticStory({ chapters, step }: { chapters: Chapter[]; step: string }) 
             style={{ background: c.gradient }}
           >
             <StagePattern />
-            <GlassSurface className="h-40 w-64" cornerRadius={40} mode="prominent" elasticity={0}>
+            <Lens>
               <div className="flex h-full flex-col items-center justify-center">
                 <span className="text-fine font-semibold tracking-widest uppercase opacity-80">
                   {step} 0{i + 1}
@@ -218,7 +219,7 @@ function StaticStory({ chapters, step }: { chapters: Chapter[]; step: string }) 
                   {c.label}
                 </span>
               </div>
-            </GlassSurface>
+            </Lens>
           </div>
         </div>
       ))}
@@ -234,7 +235,7 @@ export function ScrollStory({ dict }: { dict: StoryDict }) {
   }));
 
   return (
-    <section id="story" data-nav-theme="light" className="bg-canvas-alt text-ink">
+    <section id="story" className="bg-canvas-alt text-ink">
       <Reveal className="mx-auto max-w-apple px-6 pt-32 pb-8 text-center md:pb-0">
         <p className="mb-4 text-lede font-semibold text-ink-secondary">{dict.eyebrow}</p>
         <h2 className="text-headline">

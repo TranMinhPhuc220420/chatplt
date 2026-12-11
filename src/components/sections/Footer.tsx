@@ -43,7 +43,7 @@ export function Footer({ lang, dict, showContact = true }: FooterProps) {
   ];
 
   return (
-    <footer id="contact" data-nav-theme="light" className="bg-canvas-alt text-ink">
+    <footer id="contact" className="bg-canvas-alt text-ink">
       {showContact && (
         <div className="mx-auto max-w-apple px-6 py-32 text-center">
           <h2 className="text-headline">{dict.contact.title}</h2>

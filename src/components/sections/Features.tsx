@@ -8,7 +8,7 @@ export function Features({ dict }: { dict: Dictionary["features"] }) {
   return (
     <section
       id="work"
-      data-nav-theme="dark"
+     
       className="relative isolate overflow-hidden bg-night py-32 text-white"
     >
       <MeshBackdrop variant="night" />

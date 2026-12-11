@@ -7,42 +7,48 @@ interface MeshBackdropProps {
 }
 
 /**
- * Pure-CSS gradient mesh with a few crisp shapes. Glass needs colorful,
- * detailed content behind it, otherwise refraction is invisible: the soft
- * blobs give color, the stripes/rings/dots give edges that visibly bend.
+ * Pure-CSS gradient mesh with a few crisp shapes, for glass to bend. Soft
+ * blobs give colour, stripes/rings/dots give edges that visibly refract.
+ *
+ * Deliberately still and filter-free:
+ * - Radial gradients fading to transparent are already soft; a `blur()` filter
+ *   on viewport-sized layers was the page's biggest per-frame cost.
+ * - Liquid Glass UI paints its backdrop from the DOM. It does not see CSS
+ *   filters, rotation or conic gradients, and anything that moves behind glass
+ *   would force it to re-read the page every frame (`live`).
  */
 export function MeshBackdrop({ className, variant = "vivid" }: MeshBackdropProps) {
   const vivid = variant === "vivid";
 
   return (
     <div aria-hidden className={cn("pointer-events-none absolute inset-0 overflow-hidden", className)}>
-      {/* Soft color blobs */}
+      {/* Soft colour blobs */}
       <div
         className={cn(
-          "animate-drift-a absolute -top-1/4 -left-1/4 size-[80vmax] rounded-full blur-3xl",
+          "absolute -top-1/4 -left-1/4 size-[80vmax] rounded-full",
           vivid ? "opacity-90" : "opacity-50",
         )}
         style={{ background: "radial-gradient(circle at center, #5b5bff 0%, transparent 60%)" }}
       />
       <div
         className={cn(
-          "animate-drift-b absolute -right-1/4 -bottom-1/3 size-[75vmax] rounded-full blur-3xl",
+          "absolute -right-1/4 -bottom-1/3 size-[75vmax] rounded-full",
           vivid ? "opacity-90" : "opacity-50",
         )}
         style={{ background: "radial-gradient(circle at center, #ff3d7f 0%, transparent 60%)" }}
       />
       <div
-        className="animate-drift-a absolute top-1/4 right-1/4 size-[45vmax] rounded-full opacity-80 blur-3xl"
+        className="absolute top-1/4 right-1/4 size-[45vmax] rounded-full opacity-80"
         style={{ background: "radial-gradient(circle at center, #ffb800 0%, transparent 60%)" }}
       />
       <div
-        className="animate-drift-b absolute bottom-0 left-1/5 size-[40vmax] rounded-full opacity-70 blur-3xl"
+        className="absolute bottom-0 left-1/5 size-[40vmax] rounded-full opacity-70"
         style={{ background: "radial-gradient(circle at center, #00d4c8 0%, transparent 60%)" }}
       />
 
       {/* Crisp shapes: these are what makes the refraction readable */}
       <div
-        className="animate-spin-slow absolute top-[12%] left-[8%] size-56 rounded-full opacity-60"
+        className="absolute top-[12%] left-[8%] size-56 rounded-full opacity-60"
         style={{
           background:
             "repeating-linear-gradient(45deg, rgb(255 255 255 / 0.9) 0 6px, transparent 6px 18px)",

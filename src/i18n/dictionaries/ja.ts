@@ -144,7 +144,7 @@ const ja: Dictionary = {
     columns: { work: "実績", stack: "技術", connect: "リンク" },
     whatIDo: "できること",
     rights: "Copyright © {year} {name}. All rights reserved.",
-    builtWith: "Next.js、Tailwind CSS、Motion、liquid-glass-react で制作。",
+    builtWith: "Next.js、Tailwind CSS、Motion、Liquid Glass UI で制作。",
     theme: { label: "表示モード", system: "自動", light: "ライト", dark: "ダーク" },
     language: "言語",
   },

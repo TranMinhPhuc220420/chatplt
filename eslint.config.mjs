@@ -16,6 +16,8 @@ const eslintConfig = defineConfig([
     ".open-next/**",
     ".wrangler/**",
     "cloudflare-env.d.ts",
+    // Liquid Glass UI kit: vendored verbatim from its shadcn registry, not edited here.
+    "src/components/liquid-glass/**",
   ]),
 ]);
 

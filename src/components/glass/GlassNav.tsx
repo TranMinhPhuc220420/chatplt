@@ -1,60 +1,30 @@
 "use client";
 
 import { AnimatePresence, motion } from "motion/react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { LocaleLink } from "@/components/i18n/LocaleSwitch";
 import { navSections, site } from "@/content/site";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
-import { useResolvedTheme } from "@/hooks/useTheme";
 import { locales, localeNames, type Locale } from "@/i18n/config";
 import type { Dictionary } from "@/i18n/dictionaries/en";
 import { cn } from "@/lib/cn";
 import { springSnappy } from "@/lib/motion";
-import { GlassSurface } from "./GlassSurface";
-
-type NavTheme = "dark" | "light";
-
-/**
- * Reads `data-nav-theme` of the section currently under the floating nav.
- * "light" sections are only light in light mode; in dark mode everything
- * adaptive is dark, so the nav stays in its dark style.
- */
-function useNavTheme(): NavTheme {
-  const [sectionTheme, setSectionTheme] = useState<NavTheme>("dark");
-  const resolved = useResolvedTheme();
-
-  useEffect(() => {
-    const sections = document.querySelectorAll<HTMLElement>("[data-nav-theme]");
-    if (sections.length === 0) return;
-
-    // A thin horizontal band near the top of the viewport, where the nav sits.
-    const observer = new IntersectionObserver(
-      (entries) => {
-        for (const entry of entries) {
-          if (entry.isIntersecting) {
-            const theme = (entry.target as HTMLElement).dataset.navTheme;
-            setSectionTheme(theme === "light" ? "light" : "dark");
-          }
-        }
-      },
-      { rootMargin: "-40px 0px -92% 0px" },
-    );
-    sections.forEach((s) => observer.observe(s));
-    return () => observer.disconnect();
-  }, []);
-
-  return resolved === "dark" ? "dark" : sectionTheme;
-}
+import { GlassCard } from "@/components/liquid-glass/glass-card";
+import { followGlass } from "@/components/liquid-glass/glass-layer";
+import { GlassButton } from "./GlassButton";
 
 interface GlassNavProps {
   lang: Locale;
   dict: Dictionary["nav"];
 }
 
-/** Floating capsule navigation on liquid glass. */
+/**
+ * Floating capsule navigation on Liquid Glass UI. Text colour follows the tone
+ * the glass settles on over each section, so no per-section theming is needed.
+ */
 export function GlassNav({ lang, dict }: GlassNavProps) {
-  const theme = useNavTheme();
-  const isLight = theme === "light";
+  const headerRef = useRef<HTMLElement>(null);
+  const sheetRef = useRef<HTMLDivElement>(null);
   const isWide = useMediaQuery("(min-width: 768px)");
   const [menuOpen, setMenuOpen] = useState(false);
   // The mobile menu only exists below md; derive instead of syncing state.
@@ -71,35 +41,27 @@ export function GlassNav({ lang, dict }: GlassNavProps) {
     return () => window.removeEventListener("keydown", onKey);
   }, [showMenu]);
 
-  const hover = isLight ? "hover:bg-black/5" : "hover:bg-white/10";
+  const hover = "hover:bg-current/10";
 
   return (
     <>
-      {/* Only transform is animated here: animating opacity on an ancestor of the
-          glass would break its backdrop sampling while the animation runs. */}
+      {/* The glass is told to follow while the header slides in (followGlass). */}
       <motion.header
+        ref={headerRef}
+        onAnimationStart={() => headerRef.current && followGlass(headerRef.current)}
         initial={{ y: -80 }}
         animate={{ y: 0 }}
         transition={{ ...springSnappy, delay: 0.2 }}
         className="pointer-events-none fixed inset-x-0 top-4 z-50 flex justify-center px-4 will-change-transform"
       >
-        <GlassSurface
-          className="pointer-events-auto"
-          tone={isLight ? "light" : "dark"}
-          tintClassName={isLight ? "bg-white/55" : "bg-black/40"}
-          cornerRadius={999}
-          displacementScale={56}
-          blurAmount={0.2}
-          saturation={160}
-          elasticity={0.12}
-        >
+        <GlassCard className="pointer-events-auto rounded-full">
           <nav
             aria-label={dict.label}
-            className="flex items-center gap-2 py-2 pr-2 pl-6 text-[14px] whitespace-nowrap transition-colors duration-300"
+            className="flex items-center gap-2 py-1.5 pr-1.5 pl-6 text-[14px] whitespace-nowrap"
           >
             <a href={`${home}#top`} className="mr-4 font-semibold tracking-tight">
               {site.handle}
-              <span className={isLight ? "text-accent-ink" : "text-accent-on-dark"}>
+              <span className="text-accent-on-dark">
                 {site.domainSuffix}
               </span>
             </a>
@@ -145,74 +107,65 @@ export function GlassNav({ lang, dict }: GlassNavProps) {
             >
               <MenuIcon open={showMenu} />
             </button>
-            <a
-              href={`${home}#contact`}
-              className="ml-1 rounded-full bg-accent px-4 py-2 font-medium whitespace-nowrap text-white transition hover:bg-accent-hover md:ml-2"
-            >
+            <GlassButton href={`${home}#contact`} size="md" className="ml-1 md:ml-2">
               {dict.hire}
-            </a>
+            </GlassButton>
           </nav>
-        </GlassSurface>
+        </GlassCard>
       </motion.header>
 
-      {/*
-        Mobile sheet: CSS glass only, one more SVG filter is not worth it here.
-        Rendered outside the animated header: inside it, Chromium skipped the
-        sheet's backdrop-filter blur.
-      */}
+      {/* Mobile sheet: a glass card, followed while it springs open. */}
       <AnimatePresence>
         {showMenu && (
           <motion.div
             id="mobile-menu"
+            ref={sheetRef}
             initial={{ opacity: 0, y: -8, scale: 0.97 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -8, scale: 0.97 }}
             transition={springSnappy}
-            className={cn(
-              "glass-fallback fixed inset-x-4 top-20 z-50 mx-auto max-w-[360px] rounded-[28px] p-2",
-              isLight ? "glass-fallback--light text-ink" : "bg-black/50 text-white",
-            )}
+            onAnimationStart={() => sheetRef.current && followGlass(sheetRef.current)}
+            className="fixed inset-x-4 top-20 z-50 mx-auto max-w-[360px]"
           >
-            <ul className="flex flex-col">
-              {navSections.map((section) => (
-                <li key={section}>
+            <GlassCard className="p-2">
+              <ul className="flex flex-col">
+                {navSections.map((section) => (
+                  <li key={section}>
+                    <a
+                      href={`${home}#${section}`}
+                      onClick={() => setMenuOpen(false)}
+                      className={cn("block rounded-[20px] px-4 py-3 text-[17px] transition", hover)}
+                    >
+                      {dict.sections[section]}
+                    </a>
+                  </li>
+                ))}
+                <li>
                   <a
-                    href={`${home}#${section}`}
-                    onClick={() => setMenuOpen(false)}
-                    className={cn("block rounded-[20px] px-4 py-3 text-[17px] transition", hover)}
+                    href={`/${lang}/chat`}
+                    className={cn("flex items-center gap-2 rounded-[20px] px-4 py-3 text-[17px] transition", hover)}
                   >
-                    {dict.sections[section]}
+                    <SparkIcon />
+                    {dict.chat}
                   </a>
                 </li>
-              ))}
-              <li>
-                <a
-                  href={`/${lang}/chat`}
-                  className={cn("flex items-center gap-2 rounded-[20px] px-4 py-3 text-[17px] transition", hover)}
-                >
-                  <SparkIcon />
-                  {dict.chat}
-                </a>
-              </li>
-            </ul>
-            <div
-              className={cn(
-                "mx-4 mt-2 flex items-center gap-4 border-t pt-3 pb-2 text-[15px]",
-                isLight ? "border-black/10" : "border-white/15",
-              )}
-            >
-              <span className="opacity-60">{dict.language}</span>
-              {otherLocales.map((locale) => (
-                <LocaleLink
-                  key={locale}
-                  locale={locale}
-                  onNavigate={() => setMenuOpen(false)}
-                  className="font-medium underline-offset-4 hover:underline"
-                >
-                  {localeNames[locale]}
-                </LocaleLink>
-              ))}
-            </div>
+              </ul>
+              <div
+                className="mx-4 mt-2 flex items-center gap-4 border-t border-current/15 pt-3 pb-2 text-[15px]"
+              >
+                <span className="opacity-60">{dict.language}</span>
+                {otherLocales.map((locale) => (
+                  <LocaleLink
+                    key={locale}
+                    locale={locale}
+                    onNavigate={() => setMenuOpen(false)}
+                    className="font-medium underline-offset-4 hover:underline"
+                  >
+                    {localeNames[locale]}
+                  </LocaleLink>
+                ))}
+              </div>
+            </GlassCard>
           </motion.div>
         )}
       </AnimatePresence>

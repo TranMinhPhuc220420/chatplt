@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import type { ComponentType } from "react";
 import { GlassNav } from "@/components/glass/GlassNav";
-import { GlassSurface } from "@/components/glass/GlassSurface";
+import { GlassCard } from "@/components/liquid-glass/glass-card";
 import { Reveal } from "@/components/motion/Reveal";
 import { Footer } from "@/components/sections/Footer";
 import { SkipLink } from "@/components/SkipLink";
@@ -64,7 +64,7 @@ export default async function CaseStudyPage({ params }: PageProps<"/[lang]/proje
       <main id="main">
         {/* Hero: cover art with a liquid glass title panel */}
         <section
-          data-nav-theme="dark"
+         
           className="relative isolate flex min-h-[88svh] items-end overflow-hidden bg-night text-white"
         >
           <CoverArt cover={project.cover} />
@@ -76,34 +76,26 @@ export default async function CaseStudyPage({ params }: PageProps<"/[lang]/proje
               <span aria-hidden>‹ </span>
               {cs.back}
             </a>
-            <GlassSurface
-              className="w-full"
-              cornerRadius={36}
-              tintClassName="bg-black/20"
-              displacementScale={64}
-              blurAmount={0.3}
-              saturation={160}
-              elasticity={0.03}
-            >
+            <GlassCard className="w-full rounded-[36px]">
               <div className="flex flex-col gap-6 p-8 md:flex-row md:items-end md:justify-between md:p-12">
                 <div>
-                  <p className="mb-3 text-lede font-semibold text-white/70">{dict.projects.eyebrow}</p>
+                  <p className="mb-3 text-lede font-semibold opacity-70">{dict.projects.eyebrow}</p>
                   <h1 className="text-headline">{copy.title}</h1>
-                  <p className="mt-4 max-w-[620px] text-lede text-white/85">{copy.summary}</p>
+                  <p className="mt-4 max-w-[620px] text-lede opacity-85">{copy.summary}</p>
                 </div>
                 <div className="shrink-0 md:text-right">
                   <p className="text-[56px] leading-none font-semibold tracking-tight md:text-[72px]">
                     {project.metricValue}
                   </p>
-                  <p className="mt-2 text-body text-white/80">{copy.metricLabel}</p>
+                  <p className="mt-2 text-body opacity-80">{copy.metricLabel}</p>
                 </div>
               </div>
-            </GlassSurface>
+            </GlassCard>
           </div>
         </section>
 
         {/* Facts */}
-        <section data-nav-theme="light" className="bg-canvas text-ink">
+        <section className="bg-canvas text-ink">
           <dl className="mx-auto grid max-w-apple grid-cols-2 gap-8 px-6 py-16 md:grid-cols-4">
             {facts.map((fact) => (
               <div key={fact.label} className="border-t border-hairline pt-4">
@@ -122,7 +114,7 @@ export default async function CaseStudyPage({ params }: PageProps<"/[lang]/proje
         </section>
 
         {/* Next project + CTA */}
-        <section data-nav-theme="light" className="bg-canvas-alt px-6 py-24 text-ink">
+        <section className="bg-canvas-alt px-6 py-24 text-ink">
           <div className="mx-auto grid max-w-apple gap-6 md:grid-cols-2">
             <a
               href={`/${lang}/projects/${next.slug}`}
