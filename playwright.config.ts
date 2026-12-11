@@ -17,6 +17,10 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
+  // CI runners have no GPU: the WebGL glass renders in software there, and every
+  // glass interaction (first frame, row menu, dialog) costs ~0.5–3 s. The chat
+  // flows took 25–30 s on GitHub runners against 13–19 s on one local core.
+  timeout: process.env.CI ? 60_000 : 30_000,
   reporter: process.env.CI ? [["github"], ["html", { open: "never" }]] : "list",
   use: {
     baseURL,
