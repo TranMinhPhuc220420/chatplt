@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { LocaleList } from "@/components/i18n/LocaleSwitch";
-import type { Locale } from "@/i18n/config";
+import { localizedPath, rememberLocale } from "@/components/i18n/LocaleSwitch";
+import { localeNames, locales, type Locale } from "@/i18n/config";
 import type { Dictionary } from "@/i18n/dictionaries/en";
 import { format } from "@/i18n/format";
 import { cn } from "@/lib/cn";
@@ -158,6 +158,7 @@ interface ChatSidebarProps {
   lang: Locale;
   dict: ChatDict;
   languageLabel: string;
+  pathname: string | null;
   list: Conversation[] | null;
   activeId: string | null;
   onNewChat: () => void;
@@ -171,6 +172,7 @@ export function ChatSidebar({
   lang,
   dict,
   languageLabel,
+  pathname,
   list,
   activeId,
   onNewChat,
@@ -241,7 +243,28 @@ export function ChatSidebar({
           <ArrowLeftIcon />
           {dict.backHome}
         </a>
-        <LocaleList current={lang} label={languageLabel} className="flex gap-3 text-ink-secondary" />
+        {/* Not <LocaleList>: its usePathname() would make this route dynamic (see lib/chat/location.ts). */}
+        <ul aria-label={languageLabel} className="flex gap-3 text-ink-secondary">
+          {locales.map((locale) => (
+            <li key={locale}>
+              {locale === lang ? (
+                <span aria-current="true" className="font-semibold text-ink">
+                  {localeNames[locale]}
+                </span>
+              ) : (
+                <a
+                  href={localizedPath(pathname ?? `/${lang}/chat`, locale)}
+                  hrefLang={locale}
+                  lang={locale}
+                  onClick={() => rememberLocale(locale)}
+                  className="hover:text-ink hover:underline"
+                >
+                  {localeNames[locale]}
+                </a>
+              )}
+            </li>
+          ))}
+        </ul>
       </div>
     </div>
   );

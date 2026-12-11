@@ -45,3 +45,8 @@ next-env.d.ts
 /playwright-report/
 /blob-report/
 !.env.example
+
+# cloudflare / opennext
+/.open-next/
+/.wrangler/
+.dev.vars*

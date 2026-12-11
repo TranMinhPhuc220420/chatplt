@@ -6,13 +6,13 @@ import { LOCALE_COOKIE } from "@/i18n/cookie";
 import { localeNames, locales, type Locale } from "@/i18n/config";
 
 /** Same page in another locale: swaps the first path segment. */
-function localizedPath(pathname: string, target: Locale): string {
+export function localizedPath(pathname: string, target: Locale): string {
   const segments = pathname.split("/");
   segments[1] = target;
   return segments.join("/") || `/${target}`;
 }
 
-function remember(locale: Locale) {
+export function rememberLocale(locale: Locale) {
   // One year; read by src/proxy.ts when the visitor next lands on "/".
   document.cookie = `${LOCALE_COOKIE}=${locale}; path=/; max-age=31536000; samesite=lax`;
 }
@@ -34,7 +34,7 @@ export function LocaleLink({ locale, className, children, onNavigate }: LocaleLi
       lang={locale}
       className={className}
       onClick={() => {
-        remember(locale);
+        rememberLocale(locale);
         onNavigate?.();
       }}
     >

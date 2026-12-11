@@ -1,13 +1,13 @@
 "use client";
 
 import { generateId } from "ai";
-import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import type { Locale } from "@/i18n/config";
 import type { Dictionary } from "@/i18n/dictionaries/en";
 import { cn } from "@/lib/cn";
 import { chatModels, type ChatModelId } from "@/lib/chat/models";
+import { navigate, useClientPathname } from "@/lib/chat/location";
 import { conversations, useConversations } from "@/lib/chat/store";
 import { useChatModel } from "@/lib/chat/useChatModel";
 import { ChatSidebar } from "./ChatSidebar";
@@ -57,13 +57,15 @@ interface ChatAppProps {
 /**
  * Client shell for /[lang]/chat and /[lang]/chat/[id]. It lives in the chat
  * layout, so it stays mounted while the URL changes; the URL is updated with
- * the History API (which Next's router observes) instead of a server round trip.
+ * the History API instead of a server round trip (see lib/chat/location.ts).
  */
 export function ChatApp({ lang, dict, languageLabel }: ChatAppProps) {
-  const pathname = usePathname();
-  const routeId = idFromPath(pathname);
+  const pathname = useClientPathname();
+  const routeId = pathname ? idFromPath(pathname) : null;
   // A fresh id for the next conversation; it becomes the URL once a message is sent.
-  const [draftId, setDraftId] = useState(generateId);
+  // Client-only: the route is prerendered, and random values can't be baked into
+  // static HTML. Nothing renders it before hydration (content waits for the URL).
+  const [draftId, setDraftId] = useState(() => (typeof window === "undefined" ? "" : generateId()));
   const threadId = routeId ?? draftId;
 
   const list = useConversations();
@@ -90,19 +92,19 @@ export function ChatApp({ lang, dict, languageLabel }: ChatAppProps) {
 
   const newChat = () => {
     setDraftId(generateId());
-    if (routeId) window.history.pushState(null, "", `/${lang}/chat`);
+    if (routeId) navigate(`/${lang}/chat`);
     setMobileOpen(false);
   };
 
   const open = (id: string) => {
-    if (id !== routeId) window.history.pushState(null, "", `/${lang}/chat/${encodeURIComponent(id)}`);
+    if (id !== routeId) navigate(`/${lang}/chat/${encodeURIComponent(id)}`);
     setMobileOpen(false);
   };
 
   const onCreated = useCallback(
     (id: string) => {
       // Replace, not push: "back" should leave the chat, not return to an empty draft.
-      window.history.replaceState(null, "", `/${lang}/chat/${encodeURIComponent(id)}`);
+      navigate(`/${lang}/chat/${encodeURIComponent(id)}`, "replace");
     },
     [lang],
   );
@@ -116,8 +118,8 @@ export function ChatApp({ lang, dict, languageLabel }: ChatAppProps) {
     "flex size-9 items-center justify-center rounded-lg text-ink-secondary transition hover:bg-canvas-alt hover:text-ink";
 
   let content: React.ReactNode;
-  if (list === null) {
-    // Hydrating: history lives in localStorage, which the server can't see.
+  if (list === null || pathname === null) {
+    // Hydrating: history and the URL are only known on the client.
     content = <div className="flex-1" />;
   } else if (routeId && !current) {
     content = (
@@ -161,6 +163,7 @@ export function ChatApp({ lang, dict, languageLabel }: ChatAppProps) {
           lang={lang}
           dict={dict}
           languageLabel={languageLabel}
+          pathname={pathname}
           list={list}
           activeId={routeId}
           onNewChat={newChat}

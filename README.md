@@ -167,7 +167,23 @@ data: [DONE]
 
 ## Deploy
 
-**Vercel** (simplest):
+**Cloudflare Workers** (via [OpenNext](https://opennext.js.org/cloudflare); config in `wrangler.jsonc` and `open-next.config.ts`):
+
+```bash
+npm run preview   # build + run the Worker locally on workerd (http://localhost:8787)
+NEXT_PUBLIC_SITE_URL=https://chatplt.<subdomain>.workers.dev npm run deploy
+npx wrangler secret put RESEND_API_KEY     # also CONTACT_TO_EMAIL, CONTACT_FROM_EMAIL
+```
+
+Or connect the repo in the dashboard (**Workers → chatplt → Settings → Builds**): build command `npx opennextjs-cloudflare build`, deploy command `npx opennextjs-cloudflare deploy`, build variables `NEXT_PUBLIC_SITE_URL` and `NODE_VERSION=22`. Every push to `main` then deploys.
+
+Caveats on Workers today:
+
+- Partial Prerendering "resume" is not supported, so dynamic segments must prerender a complete shell. That is why the chat UI reads its URL on the client (`src/lib/chat/location.ts`) and layouts use static `metadata`. Locale-specific metadata lives in pages.
+- The incremental cache is static assets only (no revalidation). Switch to the R2 cache in `open-next.config.ts` if you add `revalidate`.
+- Local secrets for `npm run preview` go in `.dev.vars` (git-ignored).
+
+**Vercel**:
 
 1. Import the repo.
 2. Set `NEXT_PUBLIC_SITE_URL`, `RESEND_API_KEY`, `CONTACT_TO_EMAIL` and `CONTACT_FROM_EMAIL`.
