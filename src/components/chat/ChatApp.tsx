@@ -197,7 +197,7 @@ export function ChatApp({ lang, dict, languageLabel }: ChatAppProps) {
         aria-hidden
         onClick={() => setMobileOpen(false)}
         className={cn(
-          "fixed inset-0 z-30 bg-black/30 backdrop-blur-[2px] transition-opacity duration-300 md:hidden",
+          "fixed inset-0 z-30 bg-black/40 transition-opacity duration-300 md:hidden",
           mobileOpen ? "opacity-100" : "pointer-events-none opacity-0",
         )}
       />

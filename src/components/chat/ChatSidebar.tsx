@@ -235,7 +235,7 @@ export function ChatSidebar({
         )}
         {groups?.map(([group, items]) => (
           <section key={group} className="mb-3">
-            <h2 className="sticky top-0 z-10 -mx-3 bg-canvas-alt/95 px-6 pt-3 pb-1.5 text-[12px] font-semibold text-ink-secondary backdrop-blur-sm">
+            <h2 className="sticky top-0 z-10 -mx-3 bg-canvas-alt px-6 pt-3 pb-1.5 text-[12px] font-semibold text-ink-secondary">
               {dict.groups[group]}
             </h2>
             <ul className="flex flex-col gap-0.5">
