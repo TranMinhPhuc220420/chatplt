@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useDeferredValue, useMemo, useState } from "react";
 import { localizedPath, rememberLocale } from "@/components/i18n/LocaleSwitch";
 import { GlassButton } from "@/components/liquid-glass/glass-button";
 import {
@@ -23,7 +23,7 @@ import { format } from "@/i18n/format";
 import { cn } from "@/lib/cn";
 import type { Conversation } from "@/lib/chat/types";
 import { GlassIconButton } from "./GlassIconButton";
-import { ArrowLeftIcon, MoreIcon, NewChatIcon, PencilIcon, SidebarIcon, TrashIcon } from "./icons";
+import { ArrowLeftIcon, CloseIcon, MoreIcon, NewChatIcon, PencilIcon, SearchIcon, SidebarIcon, TrashIcon } from "./icons";
 
 type ChatDict = Dictionary["chat"];
 type GroupKey = keyof ChatDict["groups"];
@@ -77,13 +77,18 @@ function ConversationItem({ conversation, href, active, dict, onOpen, onRename, 
           if (e.key === "Enter") e.currentTarget.blur();
           if (e.key === "Escape") setEditing(false);
         }}
-        className="w-full rounded-lg border border-accent bg-field px-3 py-2 text-[14px] text-ink outline-none"
+        className="h-9 w-full min-w-0 rounded-lg border border-accent bg-field px-3 text-[14px] text-ink outline-none"
       />
     );
   }
 
   return (
-    <div className={cn("group relative flex items-center rounded-lg", active ? "bg-hairline/60" : "hover:bg-hairline/40")}>
+    <div
+      className={cn(
+        "group relative flex h-9 min-w-0 items-center rounded-lg transition-colors",
+        active ? "bg-hairline/60" : "hover:bg-hairline/35",
+      )}
+    >
       <a
         href={href}
         onClick={(e) => {
@@ -93,7 +98,11 @@ function ConversationItem({ conversation, href, active, dict, onOpen, onRename, 
           onOpen();
         }}
         aria-current={active ? "page" : undefined}
-        className="min-w-0 flex-1 truncate px-3 py-2 text-[14px] text-ink"
+        title={conversation.title}
+        className={cn(
+          "min-w-0 flex-1 truncate rounded-lg px-3 py-2 text-[14px] outline-none focus-visible:ring-2 focus-visible:ring-accent",
+          active ? "font-medium text-ink" : "text-ink/85",
+        )}
       >
         {conversation.title}
       </a>
@@ -102,8 +111,10 @@ function ConversationItem({ conversation, href, active, dict, onOpen, onRename, 
         <GlassDropdownMenuTrigger
           aria-label={format(dict.options, { title: conversation.title })}
           className={cn(
-            "mr-1 !size-8 !px-0 focus-visible:opacity-100",
-            menuOpen || active ? "opacity-100" : "opacity-100 md:opacity-0 md:group-hover:opacity-100",
+            "mr-0.5 !size-7 shrink-0 !px-0 focus-visible:opacity-100",
+            menuOpen || active
+              ? "opacity-100"
+              : "opacity-100 md:pointer-events-none md:opacity-0 md:group-focus-within:pointer-events-auto md:group-focus-within:opacity-100 md:group-hover:pointer-events-auto md:group-hover:opacity-100",
           )}
         >
           <MoreIcon />
@@ -153,10 +164,19 @@ export function ChatSidebar({
 }: ChatSidebarProps) {
   // The conversation waiting for a delete confirmation, if any.
   const [pending, setPending] = useState<Conversation | null>(null);
+  const [query, setQuery] = useState("");
+  const deferredQuery = useDeferredValue(query.trim().toLocaleLowerCase());
+
+  const groups = useMemo(() => {
+    if (!list) return null;
+    const matches = deferredQuery ? list.filter((c) => c.title.toLocaleLowerCase().includes(deferredQuery)) : list;
+    return groupByDate(matches);
+  }, [list, deferredQuery]);
 
   return (
-    <div className="flex h-full w-[272px] flex-col bg-canvas-alt">
-      <div className="flex items-center gap-2 px-3 pt-3 pb-3">
+    // 272px everywhere (ChatApp collapses it by that width); narrower phones get 85vw.
+    <div className="flex h-full w-[min(272px,85vw)] flex-col border-r border-hairline/60 bg-canvas-alt">
+      <div className="flex items-center gap-2 px-3 pt-3">
         <GlassIconButton label={dict.closeSidebar} onClick={onClose}>
           <SidebarIcon />
         </GlassIconButton>
@@ -165,44 +185,85 @@ export function ChatSidebar({
           icon={<NewChatIcon />}
           iconPosition="start"
           onClick={onNewChat}
-          className="flex-1 bg-field text-ink"
+          className="min-w-0 flex-1 bg-field text-ink"
         >
           {dict.newChat}
         </GlassButton>
       </div>
 
-      <nav aria-label={dict.history} className="min-h-0 flex-1 overflow-y-auto px-3 pb-4">
+      {list && list.length > 0 && (
+        <div role="search" className="px-3 pt-3">
+          <label className="relative flex items-center">
+            <span className="sr-only">{dict.search}</span>
+            <span className="pointer-events-none absolute left-3 text-ink-tertiary">
+              <SearchIcon />
+            </span>
+            <input
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.currentTarget.value)}
+              onKeyDown={(e) => e.key === "Escape" && query && (e.stopPropagation(), setQuery(""))}
+              placeholder={dict.search}
+              className="h-9 w-full min-w-0 rounded-lg border border-hairline/70 bg-field pr-8 pl-9 text-[14px] text-ink outline-none placeholder:text-ink-tertiary focus:border-accent [&::-webkit-search-cancel-button]:hidden"
+            />
+            {query && (
+              <button
+                type="button"
+                aria-label={dict.cancel}
+                onClick={() => setQuery("")}
+                className="absolute right-1.5 flex size-6 items-center justify-center rounded-md text-ink-tertiary hover:bg-hairline/50 hover:text-ink [&_svg]:size-4"
+              >
+                <CloseIcon />
+              </button>
+            )}
+          </label>
+        </div>
+      )}
+
+      {/*
+        overflow-x-hidden: the glass buttons paint their canvas a little past their
+        box (refraction and shadow). With only overflow-y set, the browser computes
+        overflow-x as auto too, and that bleed turned into a horizontal scrollbar.
+      */}
+      <nav
+        aria-label={dict.history}
+        className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain px-3 pt-2 pb-4"
+      >
         {list && list.length === 0 && <p className="px-3 py-2 text-fine text-ink-secondary">{dict.emptyHistory}</p>}
-        {list &&
-          groupByDate(list).map(([group, items]) => (
-            <section key={group} className="mb-4">
-              <h2 className="px-3 pt-2 pb-1 text-[12px] font-semibold text-ink-secondary">{dict.groups[group]}</h2>
-              <ul className="flex flex-col gap-0.5">
-                {items.map((c) => (
-                  <li key={c.id}>
-                    <ConversationItem
-                      conversation={c}
-                      href={`/${lang}/chat/${c.id}`}
-                      active={c.id === activeId}
-                      dict={dict}
-                      onOpen={() => onOpen(c.id)}
-                      onRename={(title) => onRename(c.id, title)}
-                      onDelete={() => setPending(c)}
-                    />
-                  </li>
-                ))}
-              </ul>
-            </section>
-          ))}
+        {groups && groups.length === 0 && list && list.length > 0 && (
+          <p className="px-3 py-2 text-fine text-ink-secondary">{format(dict.noResults, { query: query.trim() })}</p>
+        )}
+        {groups?.map(([group, items]) => (
+          <section key={group} className="mb-3">
+            <h2 className="sticky top-0 z-10 -mx-3 bg-canvas-alt/95 px-6 pt-3 pb-1.5 text-[12px] font-semibold text-ink-secondary backdrop-blur-sm">
+              {dict.groups[group]}
+            </h2>
+            <ul className="flex flex-col gap-0.5">
+              {items.map((c) => (
+                <li key={c.id} className="min-w-0">
+                  <ConversationItem
+                    conversation={c}
+                    href={`/${lang}/chat/${c.id}`}
+                    active={c.id === activeId}
+                    dict={dict}
+                    onOpen={() => onOpen(c.id)}
+                    onRename={(title) => onRename(c.id, title)}
+                    onDelete={() => setPending(c)}
+                  />
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))}
       </nav>
 
-      <div className="flex items-center justify-between gap-2 border-t border-hairline px-4 py-3 text-fine">
-        <a href={`/${lang}`} className="flex items-center gap-1.5 text-ink-secondary transition hover:text-ink">
+      <div className="flex min-w-0 items-center justify-between gap-2 border-t border-hairline/60 px-4 py-3 text-fine">
+        <a href={`/${lang}`} className="flex min-w-0 items-center gap-1.5 truncate text-ink-secondary transition hover:text-ink">
           <ArrowLeftIcon />
           {dict.backHome}
         </a>
         {/* Not <LocaleList>: its usePathname() would make this route dynamic (see lib/chat/location.ts). */}
-        <ul aria-label={languageLabel} className="flex gap-3 text-ink-secondary">
+        <ul aria-label={languageLabel} className="flex shrink-0 gap-3 text-ink-secondary">
           {locales.map((locale) => (
             <li key={locale}>
               {locale === lang ? (
