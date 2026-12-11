@@ -1,7 +1,11 @@
 import { defineConfig, devices } from "@playwright/test";
 
 const PORT = Number(process.env.E2E_PORT ?? 3100);
-const baseURL = `http://127.0.0.1:${PORT}`;
+// Set E2E_BASE_URL to test a deployed site instead (no local server is started).
+// Skip the contact test there: it would send real email.
+//   E2E_BASE_URL=https://… npx playwright test --grep-invert "contact form"
+const remoteURL = process.env.E2E_BASE_URL?.replace(/\/$/, "");
+const baseURL = remoteURL ?? `http://127.0.0.1:${PORT}`;
 
 /**
  * E2E runs against the production build served by the standalone server
@@ -22,18 +26,20 @@ export default defineConfig({
     { name: "desktop-chromium", use: { ...devices["Desktop Chrome"] } },
     { name: "mobile-chromium", use: { ...devices["Pixel 7"] } },
   ],
-  webServer: {
-    command: "node scripts/start-standalone.mjs",
-    url: `${baseURL}/en`,
-    reuseExistingServer: !process.env.CI,
-    timeout: 60_000,
-    env: {
-      PORT: String(PORT),
-      HOSTNAME: "127.0.0.1",
-      // Never send real email from tests.
-      CONTACT_DRY_RUN: "1",
-      // Every test submits from 127.0.0.1; don't let the limiter trip across runs.
-      CONTACT_RATE_LIMIT: "1000",
-    },
-  },
+  webServer: remoteURL
+    ? undefined
+    : {
+        command: "node scripts/start-standalone.mjs",
+        url: `${baseURL}/en`,
+        reuseExistingServer: !process.env.CI,
+        timeout: 60_000,
+        env: {
+          PORT: String(PORT),
+          HOSTNAME: "127.0.0.1",
+          // Never send real email from tests.
+          CONTACT_DRY_RUN: "1",
+          // Every test submits from 127.0.0.1; don't let the limiter trip across runs.
+          CONTACT_RATE_LIMIT: "1000",
+        },
+      },
 });
