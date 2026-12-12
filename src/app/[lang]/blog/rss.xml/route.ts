@@ -29,7 +29,7 @@ export async function GET(_request: Request, { params }: RouteContext<"/[lang]/b
       <link>${link}</link>
       <guid isPermaLink="true">${link}</guid>
       <pubDate>${new Date(`${post.date}T00:00:00Z`).toUTCString()}</pubDate>
-      <category>${escapeXml(blog.categories[post.category])}</category>
+      <category>${escapeXml(blog.categories[post.category].label)}</category>
       <description>${escapeXml(post.summary[lang])}</description>
     </item>`;
     })

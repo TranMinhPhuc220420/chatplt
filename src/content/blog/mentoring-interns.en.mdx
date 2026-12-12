@@ -1,12 +1,20 @@
 {/* Sample post: replace with your own writing. */}
 
-Interns on a small team can either slow everyone down or become the people who
-know the codebase best by the end of the summer. The difference is mostly structure.
+Interns on a small team can either slow everyone down or become the people who know the codebase best by the end of the summer. After mentoring a dozen of them, I think the difference is mostly structure, not talent.
+
+<Stats items={[
+  { value: "Day 3", label: "first change in production" },
+  { value: "15 min", label: "daily check-in" },
+  { value: "3", label: "rungs on the task ladder" },
+]} />
 
 ## Week one: ship something real
 
-Not a tutorial. A real, tiny change that reaches production: a copy fix, a missing
-log line, a flaky test. Shipping on day three builds more confidence than any onboarding doc.
+Not a tutorial. A real, tiny change that reaches production: a copy fix, a missing log line, a flaky test. Shipping on day three builds more confidence than any onboarding doc.
+
+<Callout type="tip" title="Prepare the first task before they arrive">
+Pick it, write it up and check the local setup works on a clean machine. A first day lost to environment issues sets the wrong tone.
+</Callout>
 
 ## A ladder of tasks
 
@@ -14,14 +22,22 @@ log line, a flaky test. Shipping on day three builds more confidence than any on
 - **Rung 2**: a small feature behind a flag, with a written plan first.
 - **Rung 3**: owning a bug from report to fix to follow-up.
 
+Move up a rung when the last two tasks needed no rescue, not on a schedule.
+
 ## Reviews that teach
 
-Every review comment says *why*, and links to an example. "Use a dependency here,
-like in `orders/router.py`" teaches more than "refactor this".
+Every review comment says *why*, and links to an example. "Use a dependency here, like in `orders/router.py`" teaches more than "refactor this".
 
 > Good mentoring is mostly good questions, asked at the right time.
 
+### Pair before you review
+
+For the first rung-two task, pair for the first hour. Reviewing a plan is cheaper than reviewing a finished pull request that went the wrong way.
+
 ## Fifteen minutes a day
 
-A short daily check-in beats a long weekly one. Most blockers are ten-minute
-problems that turn into two-day problems when nobody asks.
+A short daily check-in beats a long weekly one. Most blockers are ten-minute problems that turn into two-day problems when nobody asks.
+
+<Callout type="note" title="Three questions">
+What did you ship? What is in your way? What did you learn that surprised you?
+</Callout>

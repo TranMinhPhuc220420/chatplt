@@ -10,6 +10,8 @@ interface ShareBarProps {
   url: string;
   title: string;
   dict: Dictionary["blog"];
+  /** "vertical" stacks the buttons, for the article's sticky side rail. */
+  orientation?: "horizontal" | "vertical";
   className?: string;
 }
 
@@ -17,7 +19,8 @@ const button =
   "flex size-10 items-center justify-center rounded-full bg-hairline/40 text-ink transition-colors hover:bg-hairline/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent";
 
 /** Share links + copy-link button, like the share row on Apple Newsroom articles. */
-export function ShareBar({ url, title, dict, className }: ShareBarProps) {
+export function ShareBar({ url, title, dict, orientation = "horizontal", className }: ShareBarProps) {
+  const vertical = orientation === "vertical";
   const [copied, setCopied] = useState(false);
   const timer = useRef<number | undefined>(undefined);
 
@@ -65,8 +68,10 @@ export function ShareBar({ url, title, dict, className }: ShareBarProps) {
   ];
 
   return (
-    <div className={cn("flex items-center gap-3", className)}>
-      <span className="sr-only">{dict.share}</span>
+    <div className={cn("flex gap-3", vertical ? "flex-col items-start" : "items-center", className)}>
+      <span className={vertical ? "text-fine font-semibold tracking-wide text-ink-secondary uppercase" : "sr-only"}>
+        {vertical ? dict.shareTitle : dict.share}
+      </span>
       <ul className="flex items-center gap-2">
         {networks.map((n) => (
           <li key={n.name}>

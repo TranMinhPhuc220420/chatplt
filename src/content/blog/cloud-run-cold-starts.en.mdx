@@ -1,18 +1,24 @@
 {/* Sample post: replace with your own writing. */}
 
-A FastAPI service on Cloud Run was fast once warm, but the first request after a
-quiet period took over four seconds. Five changes brought the p95 of that first
-request under 900 ms.
+A FastAPI service on Cloud Run was fast once warm, but the first request after a quiet period took over four seconds. For an internal tool that is annoying; for a customer-facing booking form it was losing sales. Five changes brought the p95 of that first request under 900 ms.
+
+<Stats items={[
+  { value: "4.1 s", label: "first-request p95, before" },
+  { value: "860 ms", label: "first-request p95, after" },
+  { value: "180 MB", label: "image size, down from 1.2 GB" },
+]} />
 
 ## 1. Measure the cold path on its own
 
-Cloud Run logs a startup latency per instance. We split dashboards into cold and
-warm requests; averages had been hiding the problem.
+Cloud Run logs a startup latency per instance. We split dashboards into cold and warm requests; averages had been hiding the problem because warm requests outnumbered cold ones fifty to one.
+
+<Callout type="note" title="Quick way to find cold requests">
+Filter request logs for the first request served by each instance ID. That is your cold path.
+</Callout>
 
 ## 2. Import less at startup
 
-The app imported an ML SDK and a PDF library at module level. Moving them behind
-the endpoints that use them cut **1.6 s** of import time.
+The app imported an ML SDK and a PDF library at module level. Moving them behind the endpoints that use them cut **1.6 s** of import time.
 
 ```python
 @router.post("/extract")
@@ -21,21 +27,26 @@ async def extract(file: UploadFile):
     return parse(await file.read())
 ```
 
+Run `python -X importtime` locally to see which imports cost the most. The answer is rarely the one you expect.
+
 ## 3. Turn on startup CPU boost
 
-One flag, `--cpu-boost`, gives the container extra CPU while it starts. Free speed.
+One flag, `--cpu-boost`, gives the container extra CPU while it starts. Free speed, and it costs nothing once the instance is warm.
 
 ## 4. Keep one instance warm where it matters
 
-`--min-instances=1` on the customer-facing service only. The batch services stay at
-zero and cost nothing at night.
+`--min-instances=1` on the customer-facing service only. The batch services stay at zero and cost nothing at night.
+
+<Callout type="warning" title="Watch the bill">
+A minimum instance is billed all month. Put it only where a person is waiting on the other side.
+</Callout>
 
 ## 5. Make the image smaller
 
-A slim base image and a multi-stage build took the image from 1.2 GB to 180 MB,
-which also made deploys faster.
+A slim base image and a multi-stage build took the image from 1.2 GB to 180 MB, which also made deploys faster and rollbacks less scary.
 
 ## Results
 
 - First-request p95: **4.1 s → 860 ms**
 - Monthly cost: up by the price of one small instance
+- Deploy time: about a third shorter

@@ -1,33 +1,63 @@
 import { expect, gotoReady, test } from "./fixtures";
 
 test.describe("blog", () => {
-  test("index lists the featured post and filters by category", async ({ page }) => {
+  test("index shows the hero, featured post and topic filters", async ({ page }) => {
     await gotoReady(page, "/en/blog");
     await expect(page).toHaveTitle(/Blog/);
-    await expect(page.getByRole("heading", { level: 1, name: "Blog" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("Ideas, shipped.");
     await expect(
-      page.getByRole("heading", { name: "Shipping RAG inside Google Workspace with Gemini and Claude" }),
+      page.getByRole("heading", { name: "Shipping RAG inside Google Workspace with Gemini and Claude" }).first(),
     ).toBeVisible();
 
-    const grid = page.locator("main ul.grid");
-    await expect(grid.locator("li")).toHaveCount(3);
+    const grid = page.locator("#articles ul.grid");
+    await expect(grid.locator(":scope > li")).toHaveCount(4);
 
     const cloud = page.getByRole("button", { name: "Cloud", exact: true });
     await cloud.click();
     await expect(cloud).toHaveAttribute("aria-pressed", "true");
-    await expect(grid.locator("li")).toHaveCount(1);
+    await expect(page).toHaveURL(/#topic-cloud$/);
+    await expect(grid.locator(":scope > li")).toHaveCount(1);
     await expect(grid.getByRole("heading", { name: "Taming Cloud Run cold starts for FastAPI" })).toBeVisible();
   });
 
-  test("post renders MDX, dates and related posts", async ({ page }) => {
+  test("topic cards and search narrow the grid", async ({ page }) => {
     await gotoReady(page, "/en/blog");
-    await page.getByRole("link", { name: /Taming Cloud Run cold starts/ }).first().click();
+    await page.locator('a[href="#topic-engineering"]').click();
+    await expect(page.getByRole("button", { name: "Engineering", exact: true })).toHaveAttribute("aria-pressed", "true");
+
+    await page.getByRole("button", { name: "All", exact: true }).click();
+    const grid = page.locator("#articles ul.grid");
+    await page.getByRole("searchbox").fill("gemini");
+    await expect(grid.locator(":scope > li")).toHaveCount(1);
+    await expect(page.locator("#articles").getByRole("status")).toHaveText("1 article");
+
+    await page.getByRole("searchbox").fill("no-such-topic");
+    await expect(page.getByText("No articles match your search.")).toBeVisible();
+    await page.getByRole("button", { name: "Show all articles" }).click();
+    await expect(grid.locator(":scope > li")).toHaveCount(4);
+  });
+
+  test("post renders takeaways, MDX, table of contents and related posts", async ({ page, isMobile }) => {
+    await gotoReady(page, "/en/blog");
+    await page.locator("#articles").getByRole("link", { name: /Taming Cloud Run cold starts/ }).click();
     await expect(page).toHaveURL(/\/en\/blog\/cloud-run-cold-starts$/);
     await expect(page.getByRole("heading", { level: 1, name: "Taming Cloud Run cold starts for FastAPI" })).toBeVisible();
     await expect(page.locator("time[datetime='2026-10-08']").first()).toHaveText("October 8, 2026");
-    await expect(page.locator("article h2").first()).toBeVisible();
-    await expect(page.locator("article pre").first()).toBeVisible();
-    await expect(page.getByRole("heading", { name: "More from the blog" })).toBeVisible();
+    await expect(page.getByRole("region", { name: "Key takeaways" }).locator("li")).toHaveCount(3);
+    await expect(page.locator("#article-body h2").first()).toHaveAttribute("id", "1-measure-the-cold-path-on-its-own");
+    await expect(page.locator("#article-body pre").first()).toBeVisible();
+    await expect(page.locator("#article-body aside").first()).toBeVisible(); // <Callout>
+
+    if (isMobile) {
+      await page.locator("summary", { hasText: "On this page" }).click();
+      await page.locator("details").getByRole("link", { name: /Turn on startup CPU boost/ }).click();
+    } else {
+      await page.getByRole("navigation", { name: "On this page" }).getByRole("link", { name: /Turn on startup CPU boost/ }).click();
+    }
+    await expect(page).toHaveURL(/#3-turn-on-startup-cpu-boost$/);
+
+    await expect(page.getByRole("heading", { name: "Keep reading" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "About the author" })).toBeVisible();
     await expect(page.locator('script[type="application/ld+json"]')).toHaveCount(1);
   });
 

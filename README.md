@@ -57,13 +57,20 @@ To add a locale, add it to `src/i18n/config.ts`, add a dictionary typed as `Dict
 
 Modeled on Apple Newsroom.
 
-- `/[lang]/blog`: masthead, a featured story on a Liquid Glass panel, then a grid of posts with category filters (client-side, animated with Motion).
-- `/[lang]/blog/[slug]`: category and date, headline, lede, share row (X, LinkedIn, Facebook, copy link), cover, MDX body and "More from the blog" (same category first).
+- `/[lang]/blog`
+  - Hero on a night mesh: headline, a stats card (articles, topics, minutes of reading, last update) and a bento of the featured post plus the next two.
+  - "Explore by topic" cards with counts and blurbs.
+  - "All articles": search (title, summary, topic, tags) and topic chips. The topic lives in the URL hash (`#topic-ai`), so topic cards and shared links open the grid filtered.
+  - An archive grouped by year, then an RSS / contact band.
+- `/[lang]/blog/[slug]`
+  - Reading progress bar, full-bleed cover with a glass title panel (topic, reading time, author, published / updated dates) and a facts row.
+  - "Key takeaways" before the body; a sticky table of contents with scroll-spy (a collapsible box on small screens); a sticky share rail on wide screens.
+  - After the body: tags, share, author card, newer / older article, "Keep reading" and a CTA.
+- MDX extras, available in every MDX file: `<Callout type="note|tip|warning" title="…">` and `<Stats items={[{ value, label }]} />`. `h2`/`h3` get ids and hover anchors; the table of contents lists the `h2`s.
 - `/[lang]/blog/rss.xml`: an RSS 2.0 feed per locale, prerendered at build time.
-- Posts emit `BlogPosting` JSON-LD and are listed in the sitemap with their dates.
-- Unknown slugs return a real 404 (`src/proxy.ts` handles them, as it does for case studies).
+- Posts emit `BlogPosting` JSON-LD and are listed in the sitemap with their dates. Unknown slugs return a real 404 (`src/proxy.ts`).
 
-To add a post, add an entry at the top of `posts` in `src/content/blog.ts` (newest first; the first one is featured), then add one `.mdx` file per locale. Categories are in `blogCategories`; their labels are in `dict.blog.categories`.
+To add a post, add an entry at the top of `posts` in `src/content/blog.ts` (newest first; the first is featured): slug, date, optional `updated`, category, tags, reading time, cover, and per-locale title, summary and takeaways. Then add one `.mdx` file per locale. Category labels and blurbs are in `dict.blog.categories`.
 
 ### Contact form
 
@@ -274,7 +281,7 @@ src/
 │   ├── liquid-glass/            # Liquid Glass UI kit, vendored verbatim (do not edit)
 │   ├── glass/                   # Site wrappers on the kit: GlassNav, GlassButton, GlassCard
 │   ├── sections/                # Hero, Features, Projects, ScrollStory, Footer
-│   ├── blog/                    # PostCard, FeaturedPostCard, BlogIndex (filters), ShareBar
+│   ├── blog/                    # Post cards, BlogIndex (search + topics), ShareBar, TableOfContents, ReadingProgress, MDX extras
 │   ├── chat/                    # ChatApp, ChatSidebar, ChatThread, MessageView, Markdown, Composer, icons
 │   ├── contact/ContactForm.tsx
 │   ├── theme/ThemeSwitch.tsx

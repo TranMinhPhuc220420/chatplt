@@ -1,14 +1,26 @@
 {/* Sample post: replace with your own writing. */}
 
-Most retrieval-augmented assistants look great in a demo and quietly die in week two.
-This one is still used every morning by a support team in Tokyo. Here is what made
-the difference.
+Most retrieval-augmented assistants look great in a demo and quietly die in week two. This one is still used every morning by a support team in Tokyo. Here is what made the difference, and what I would change next time.
+
+<Stats items={[
+  { value: "-62%", label: "time to first response" },
+  { value: "38%", label: "drafts sent without edits" },
+  { value: "<1 min", label: "from doc edit to searchable" },
+]} />
+
+## The problem
+
+The team answered around 400 customer emails a day in Japanese and English. Answers lived in three places: a product handbook in Google Docs, a spreadsheet of known issues, and the heads of two senior staff. New hires took months to get fast.
+
+The ask was simple: *draft the reply, show where it came from, and never send anything on its own.*
 
 ## Start from the inbox, not the model
 
-The team lived in Gmail and Google Docs. So the assistant lives there too: a
-Workspace add-on that drafts a reply next to the thread, with the sources it used.
-Nobody had to learn a new tool.
+The team lived in Gmail and Google Docs. So the assistant lives there too: a Workspace add-on that drafts a reply next to the thread, with the sources it used. Nobody had to learn a new tool, and nobody had to copy and paste between tabs.
+
+<Callout type="tip" title="Adoption is a UX problem">
+The first prototype was a separate web app. Usage dropped to zero within a week. The add-on version, with the same model and the same retrieval, stuck.
+</Callout>
 
 ## Retrieval is the product
 
@@ -17,13 +29,17 @@ We spent more time on retrieval than on prompts:
 - **Chunk by meaning**, not by size: one FAQ answer or one policy section per chunk.
 - **Hybrid search**: BM25 for product codes and Japanese proper nouns, embeddings for everything else.
 - **Freshness**: a Drive webhook re-indexes a doc within a minute of an edit.
+- **Metadata filters**: product line and region narrow the search before ranking.
 
 > If the right paragraph isn't in the context, no model can save you.
 
+### Japanese text needs its own care
+
+Embeddings handled Japanese well, but keyword search did not until we tokenized with a morphological analyzer. Without it, a product name split across characters never matched.
+
 ## Two models, one contract
 
-Gemini handles the high-volume first draft; Claude reviews drafts that touch billing
-or contracts. Both sit behind the same typed interface:
+Gemini handles the high-volume first draft; Claude reviews drafts that touch billing or contracts. Both sit behind the same typed interface:
 
 ```python
 class DraftResult(BaseModel):
@@ -32,15 +48,19 @@ class DraftResult(BaseModel):
     confidence: float
 ```
 
-Swapping a provider is a config change, not a rewrite.
+Swapping a provider is a config change, not a rewrite. That mattered twice: once for a price change, once for a model that got better at polite Japanese.
 
 ## Measure what the team feels
 
-We tracked one number the team cared about: time to first response. It fell by
-**62%** in the first month, and the edit rate on drafts kept falling after that.
+We tracked one number the team cared about: time to first response. It fell by **62%** in the first month, and the edit rate on drafts kept falling after that as we fixed retrieval gaps the editors pointed out.
+
+<Callout type="warning" title="Don't skip the human">
+Every draft still needs a person to press send. Confidence scores are useful for sorting, not for automation.
+</Callout>
 
 ## What I would do again
 
 - Ship to five people first, and sit with them.
 - Show sources on every answer.
 - Keep a human on send, always.
+- Log every edit to a draft: it is the best evaluation set you will ever get.
