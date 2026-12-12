@@ -1,6 +1,5 @@
 "use server";
 
-import { headers } from "next/headers";
 import { Resend } from "resend";
 import { z } from "zod";
 import {
@@ -10,30 +9,13 @@ import {
   type ContactInput,
   type ContactState,
 } from "@/lib/contact";
+import { clientKey, createRateLimiter } from "@/lib/rate-limit";
 
-// Best-effort, per-instance rate limit. On serverless every instance has its
-// own memory, so use Upstash/Redis or a WAF rule if abuse becomes a problem.
-const WINDOW_MS = 10 * 60 * 1000;
-const MAX_PER_WINDOW = Number(process.env.CONTACT_RATE_LIMIT) || 5;
-const MAX_TRACKED_KEYS = 10_000;
-const hits = new Map<string, number[]>();
-
-function rateLimited(key: string): boolean {
-  const now = Date.now();
-  // Bound memory: drop keys whose window has fully expired.
-  if (hits.size > MAX_TRACKED_KEYS) {
-    for (const [k, times] of hits) if (now - times[times.length - 1] >= WINDOW_MS) hits.delete(k);
-  }
-  const recent = (hits.get(key) ?? []).filter((t) => now - t < WINDOW_MS);
-  recent.push(now);
-  hits.set(key, recent);
-  return recent.length > MAX_PER_WINDOW;
-}
-
-async function clientKey(): Promise<string> {
-  const h = await headers();
-  return h.get("x-forwarded-for")?.split(",")[0]?.trim() || h.get("x-real-ip") || "unknown";
-}
+// Messages per IP per 10 minutes, per instance (see createRateLimiter).
+const rateLimited = createRateLimiter({
+  windowMs: 10 * 60 * 1000,
+  max: Number(process.env.CONTACT_RATE_LIMIT) || 5,
+});
 
 type SendResult = "sent" | "not_configured" | "failed";
 

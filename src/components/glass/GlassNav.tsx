@@ -85,6 +85,14 @@ export function GlassNav({ lang, dict }: GlassNavProps) {
                   {dict.chat}
                 </a>
               </li>
+              <li>
+                <a
+                  href={`/${lang}/sign-in`}
+                  className={cn("rounded-full px-2.5 py-2 opacity-80 transition hover:opacity-100 lg:px-4", hover)}
+                >
+                  {dict.signIn}
+                </a>
+              </li>
               {otherLocales.map((locale) => (
                 <li key={locale}>
                   <LocaleLink
@@ -147,6 +155,14 @@ export function GlassNav({ lang, dict }: GlassNavProps) {
                   >
                     <SparkIcon />
                     {dict.chat}
+                  </a>
+                </li>
+                <li>
+                  <a
+                    href={`/${lang}/sign-in`}
+                    className={cn("block rounded-[20px] px-4 py-3 text-[17px] transition", hover)}
+                  >
+                    {dict.signIn}
                   </a>
                 </li>
               </ul>
