@@ -27,9 +27,11 @@ Glass draws with WebGL2 in every current browser. On first load, glass buttons a
 | Name, handle, email, socials, project metadata (slug, metric, stack, year, cover) | `src/content/site.ts` |
 | All UI copy, per language | `src/i18n/dictionaries/en.ts`, `ja.ts` (`ja` is type-checked against `en`, so a missing key fails the build) |
 | Case study bodies | `src/content/projects/<slug>.<lang>.mdx` |
+| Blog posts: metadata (slug, date, category, reading time, cover, title/summary per locale) | `src/content/blog.ts` |
+| Blog post bodies | `src/content/blog/<slug>.<lang>.mdx` |
 | Public URL (canonical, sitemap, OG) | `NEXT_PUBLIC_SITE_URL` |
 
-The projects, metrics and case studies are **placeholders**. Replace them before publishing.
+The projects, metrics, case studies and blog posts are **placeholders**. Replace them before publishing.
 
 ## Features
 
@@ -50,6 +52,25 @@ To add a locale, add it to `src/i18n/config.ts`, add a dictionary typed as `Dict
 - Bodies are plain `.mdx` files compiled by `@next/mdx`. Typography is mapped in `src/mdx-components.tsx`.
 - Unknown slugs return 404.
 - In Japanese MDX, don't hard-wrap paragraphs. A line break renders as a space, which is wrong in Japanese.
+
+### Blog (MDX)
+
+Modeled on Apple Newsroom.
+
+- `/[lang]/blog`
+  - Hero on a night mesh: headline, a stats card (articles, topics, minutes of reading, last update) and a bento of the featured post plus the next two.
+  - "Explore by topic" cards with counts and blurbs.
+  - "All articles": search (title, summary, topic, tags) and topic chips. The topic lives in the URL hash (`#topic-ai`), so topic cards and shared links open the grid filtered.
+  - An archive grouped by year, then an RSS / contact band.
+- `/[lang]/blog/[slug]`
+  - Reading progress bar, full-bleed cover with a glass title panel (topic, reading time, author, published / updated dates) and a facts row.
+  - "Key takeaways" before the body; a sticky table of contents with scroll-spy (a collapsible box on small screens); a sticky share rail on wide screens.
+  - After the body: tags, share, author card, newer / older article, "Keep reading" and a CTA.
+- MDX extras, available in every MDX file: `<Callout type="note|tip|warning" title="…">` and `<Stats items={[{ value, label }]} />`. `h2`/`h3` get ids and hover anchors; the table of contents lists the `h2`s.
+- `/[lang]/blog/rss.xml`: an RSS 2.0 feed per locale, prerendered at build time.
+- Posts emit `BlogPosting` JSON-LD and are listed in the sitemap with their dates. Unknown slugs return a real 404 (`src/proxy.ts`).
+
+To add a post, add an entry at the top of `posts` in `src/content/blog.ts` (newest first; the first is featured): slug, date, optional `updated`, category, tags, reading time, cover, and per-locale title, summary and takeaways. Then add one `.mdx` file per locale. Category labels and blurbs are in `dict.blog.categories`.
 
 ### Contact form
 
@@ -242,9 +263,14 @@ src/
 │       ├── not-found.tsx        # Localized 404 (next/root-params)
 │       ├── [...rest]/page.tsx   # Routes unknown paths to the localized 404
 │       ├── projects/[slug]/page.tsx   # MDX case study
+│       ├── blog/page.tsx        # Blog index (featured + filterable grid)
+│       ├── blog/[slug]/page.tsx # Blog post (MDX)
+│       ├── blog/rss.xml/route.ts # RSS feed per locale
 │       └── chat/                # layout.tsx (ChatApp), page.tsx, [id]/page.tsx
 ├── content/
 │   ├── site.ts                  # Personal details + project metadata
+│   ├── blog.ts                  # Blog post metadata + categories
+│   ├── blog/*.{en,ja}.mdx       # Blog post bodies
 │   └── projects/*.{en,ja}.mdx   # Case study bodies
 ├── i18n/
 │   ├── config.ts                # Locales, names, BCP-47 tags
@@ -255,6 +281,7 @@ src/
 │   ├── liquid-glass/            # Liquid Glass UI kit, vendored verbatim (do not edit)
 │   ├── glass/                   # Site wrappers on the kit: GlassNav, GlassButton, GlassCard
 │   ├── sections/                # Hero, Features, Projects, ScrollStory, Footer
+│   ├── blog/                    # Post cards, BlogIndex (search + topics), ShareBar, TableOfContents, ReadingProgress, MDX extras
 │   ├── chat/                    # ChatApp, ChatSidebar, ChatThread, MessageView, Markdown, Composer, icons
 │   ├── contact/ContactForm.tsx
 │   ├── theme/ThemeSwitch.tsx

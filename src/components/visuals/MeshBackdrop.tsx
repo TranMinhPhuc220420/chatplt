@@ -4,6 +4,8 @@ interface MeshBackdropProps {
   className?: string;
   /** "vivid" for the hero, "night" for darker sections. */
   variant?: "vivid" | "night";
+  /** The striped disc, top left. Turn off where headings sit on top of it. */
+  stripes?: boolean;
 }
 
 /**
@@ -17,7 +19,7 @@ interface MeshBackdropProps {
  *   filters, rotation or conic gradients, and anything that moves behind glass
  *   would force it to re-read the page every frame (`live`).
  */
-export function MeshBackdrop({ className, variant = "vivid" }: MeshBackdropProps) {
+export function MeshBackdrop({ className, variant = "vivid", stripes = true }: MeshBackdropProps) {
   const vivid = variant === "vivid";
 
   return (
@@ -47,13 +49,15 @@ export function MeshBackdrop({ className, variant = "vivid" }: MeshBackdropProps
       />
 
       {/* Crisp shapes: these are what makes the refraction readable */}
-      <div
-        className="absolute top-[12%] left-[8%] size-56 rounded-full opacity-60"
-        style={{
-          background:
-            "repeating-linear-gradient(45deg, rgb(255 255 255 / 0.9) 0 6px, transparent 6px 18px)",
-        }}
-      />
+      {stripes && (
+        <div
+          className="absolute top-[12%] left-[8%] size-56 rounded-full opacity-60"
+          style={{
+            background:
+              "repeating-linear-gradient(45deg, rgb(255 255 255 / 0.9) 0 6px, transparent 6px 18px)",
+          }}
+        />
+      )}
       <div className="absolute right-[10%] bottom-[14%] size-72 rounded-full border-[10px] border-white/50" />
       <div className="absolute right-[22%] bottom-[26%] size-40 rounded-full border-[6px] border-white/40" />
       <div
