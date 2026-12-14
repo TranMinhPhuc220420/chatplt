@@ -182,7 +182,7 @@ data: [DONE]
 | Env var | Required | Notes |
 |---|---|---|
 | `AUTH_SECRET` | prod | 32+ characters (`openssl rand -base64 32`). Development uses a fixed key. |
-| `AUTH_DEMO=1` | — | Lets production use the in-memory store. Accounts vanish on restart and aren't shared between instances (or Workers isolates). |
+| `AUTH_DEMO=1` | — | Lets production use the in-memory store. Accounts vanish on restart and aren't shared between instances (or Workers isolates). Set for Cloudflare previews in `wrangler.jsonc` (`previews.vars`); their `AUTH_SECRET` is a Previews Base secret (`npx wrangler preview base-config secret put AUTH_SECRET`). |
 | `AUTH_RATE_LIMIT` | — | Attempts per IP per 10 min (default 10), per instance. |
 
 **Before real users:** replace `memoryStore` with a database (Cloud SQL, Firestore, D1, Supabase…), or swap the whole layer for an auth library (Auth.js, Better Auth, Firebase Auth). Still missing: email verification, password reset, OAuth, terms and privacy pages, and route protection for the chat (it shows who is signed in but doesn't require it).
