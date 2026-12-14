@@ -27,5 +27,12 @@
   // Lets Workers Builds run `wrangler preview` for non-production branches (PRs).
   // Service bindings (WORKER_SELF_REFERENCE above) have limitations in previews:
   // https://developers.cloudflare.com/workers/previews/limitations/
-  "previews": {}
+  "previews": {
+    "vars": {
+      // Previews keep accounts in memory (src/lib/auth/users.ts), so sign-up works
+      // on a PR preview. Production stays off until a real user store exists.
+      // AUTH_SECRET is a secret: `npx wrangler preview base-config secret put AUTH_SECRET`.
+      "AUTH_DEMO": "1"
+    }
+  }
 }

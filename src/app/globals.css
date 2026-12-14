@@ -107,7 +107,8 @@
     color-scheme: light;
   }
 
-  :root[data-theme="dark"] {
+  /* Also any element: a section that is always dark (the auth pages) pins it on itself. */
+  [data-theme="dark"] {
     color-scheme: dark;
     --color-canvas: #000000;
     --color-canvas-alt: #161617;
@@ -281,6 +282,29 @@
   }
 }
 
+/*
+ * Password meter: a slow highlight runs across the liquid, so the fill reads
+ * as liquid rather than a flat bar. The pseudo-element is fine here: the meter
+ * sits on the glass card, never behind glass.
+ */
+@keyframes liquid-flow {
+  from {
+    background-position: 0 0;
+  }
+  to {
+    background-position: 48px 0;
+  }
+}
+
+.liquid-fill::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: repeating-linear-gradient(110deg, transparent 0 12px, rgb(255 255 255 / 0.35) 12px 20px, transparent 20px 48px);
+  animation: liquid-flow 1.6s linear infinite;
+}
+
 /* Respect the user's motion preference for every CSS animation/transition. */
 @media (prefers-reduced-motion: reduce) {
   html {
@@ -311,4 +335,10 @@
 :lang(ja) .text-hero {
   font-size: clamp(1.625rem, 8.2vw, 4.5rem);
   line-height: 1.15;
+}
+
+/* Sign-in showcase: each Japanese line (~10 full-width chars) stays on one line. */
+:lang(ja) .auth-headline {
+  font-size: clamp(2.25rem, 3.5vw, 3.75rem);
+  line-height: 1.2;
 }

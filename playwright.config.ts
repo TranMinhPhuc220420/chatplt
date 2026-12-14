@@ -44,6 +44,10 @@ export default defineConfig({
           CONTACT_DRY_RUN: "1",
           // Every test submits from 127.0.0.1; don't let the limiter trip across runs.
           CONTACT_RATE_LIMIT: "1000",
+          // Accounts in memory, a fixed signing key, and no limiter tripping across runs.
+          AUTH_DEMO: "1",
+          AUTH_SECRET: "e2e-only-secret-0123456789abcdef0123456789",
+          AUTH_RATE_LIMIT: "1000",
         },
       },
 });

@@ -12,6 +12,7 @@ import { chatModels, isChatModel, type ChatModelId } from "@/lib/chat/models";
 import { navigate, useClientPathname } from "@/lib/chat/location";
 import { conversations, useConversations } from "@/lib/chat/store";
 import { useChatModel } from "@/lib/chat/useChatModel";
+import { AccountMenu } from "./AccountMenu";
 import { ChatSidebar } from "./ChatSidebar";
 import { ChatThread } from "./ChatThread";
 import { GlassIconButton } from "./GlassIconButton";
@@ -253,6 +254,7 @@ export function ChatApp({ lang, dict, languageLabel }: ChatAppProps) {
           >
             <NewChatIcon />
           </GlassIconButton>
+          <AccountMenu lang={lang} dict={dict} />
         </header>
         {content}
       </main>

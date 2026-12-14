@@ -93,6 +93,15 @@ export function GlassNav({ lang, dict }: GlassNavProps) {
                   {dict.chat}
                 </a>
               </li>
+              {/* Below xl the bar has no room for it (JA overflows): the mobile sheet and the chat header have it. */}
+              <li className="hidden xl:list-item">
+                <a
+                  href={`/${lang}/sign-in`}
+                  className={cn("rounded-full px-2 py-2 opacity-80 transition hover:opacity-100 lg:px-4", hover)}
+                >
+                  {dict.signIn}
+                </a>
+              </li>
               {/* Between md and lg the bar is too tight for it; the footer still has the switch. */}
               {otherLocales.map((locale) => (
                 <li key={locale} className="hidden lg:list-item">
@@ -164,6 +173,14 @@ export function GlassNav({ lang, dict }: GlassNavProps) {
                   >
                     <SparkIcon />
                     {dict.chat}
+                  </a>
+                </li>
+                <li>
+                  <a
+                    href={`/${lang}/sign-in`}
+                    className={cn("block rounded-[20px] px-4 py-3 text-[17px] transition", hover)}
+                  >
+                    {dict.signIn}
                   </a>
                 </li>
               </ul>

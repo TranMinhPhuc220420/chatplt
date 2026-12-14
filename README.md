@@ -171,9 +171,42 @@ data: [DONE]
 
 ### Not built yet (next steps)
 
-- Auth, plus server-side conversation storage, replacing `src/lib/chat/store.ts`.
+- Server-side conversation storage per signed-in user, replacing `src/lib/chat/store.ts` (sign-in exists: see below).
 - A real ingestion flow: upload to an endpoint that chunks and embeds, returning document ids. Today attachments are sent inline as data URLs and only their names are persisted.
 - Inline citation markers (`[1]` linked to the source chips), editing a sent message, LLM-generated titles, syntax highlighting.
+
+## Sign in / sign up
+
+`/[lang]/sign-in` and `/[lang]/sign-up` share one shell (`app/[lang]/(auth)/layout.tsx` → `AuthShell`), so switching between them only changes the URL: the card's height springs to the other form, the glass tab's lens slides across and the content cross-fades through a blur.
+
+**The signature moments**
+
+- **Lens showcase** (desktop, `LensShowcase.tsx`): a clear dome of glass follows the pointer over the headline and magnifies what it passes. Only the lens moves, so the glass never re-reads the page (`followGlass`, no `live`). Static under reduced motion and on touch.
+- **Sign-in sweep** (`GlassActionButton` with `sweep`): the arrow droplet melts into the button while the Server Action runs, the page leans towards it, then a band in the site's mesh colours crosses the screen with the chat already behind it. Without WebGL2, view transitions or with reduced motion it simply navigates.
+- **Liquid password meter** (`PasswordMeter.tsx`): a tube that fills and changes colour with strength, with the rules ticking off underneath.
+
+**How it works**
+
+| Piece | File |
+|---|---|
+| Server Actions (`signIn`, `signUp`, `signOut`): zod validation, rate limit, honeypot | `src/lib/actions/auth.ts` |
+| Schemas, error codes, password rules | `src/lib/auth/schema.ts` |
+| Session: HMAC-SHA256-signed, httpOnly cookie (Web Crypto, so it runs on Workers) | `src/lib/auth/session.ts` |
+| Password hashing: PBKDF2-SHA256, 100k iterations (the Workers maximum) | `src/lib/auth/crypto.ts` |
+| User store: interface + in-memory demo store | `src/lib/auth/users.ts` |
+| `GET /api/auth/session` for prerendered pages (chat header, signed-in notice) | `src/app/api/auth/session/route.ts` |
+| Avatar menu with sign out in the chat header | `src/components/chat/AccountMenu.tsx` |
+
+- With JS, the button calls the action itself (so it can play the sweep) and the form never posts. Before JS loads, the same form posts to the action and the action redirects.
+- Errors are localized per field; an unknown email and a wrong password get the same message and take the same time.
+
+| Env var | Required | Notes |
+|---|---|---|
+| `AUTH_SECRET` | prod | 32+ characters (`openssl rand -base64 32`). Development uses a fixed key. |
+| `AUTH_DEMO=1` | — | Lets production use the in-memory store. Accounts vanish on restart and aren't shared between instances (or Workers isolates). Set for Cloudflare previews in `wrangler.jsonc` (`previews.vars`); their `AUTH_SECRET` is a Previews Base secret (`npx wrangler preview base-config secret put AUTH_SECRET`). |
+| `AUTH_RATE_LIMIT` | — | Attempts per IP per 10 min (default 10), per instance. |
+
+**Before real users:** replace `memoryStore` with a database (Cloud SQL, Firestore, D1, Supabase…), or swap the whole layer for an auth library (Auth.js, Better Auth, Firebase Auth). Still missing: email verification, password reset, OAuth, terms and privacy pages, and route protection for the chat (it shows who is signed in but doesn't require it).
 
 ## Sections
 
@@ -233,6 +266,7 @@ gcloud run deploy liquid-glass-landing \
   - stop, error and retry
   - rename and delete
   - unknown id, mobile drawer, and API validation
+- `e2e/auth.spec.ts` covers the tab morph (same document), JA copy, server validation, the password meter, sign up → chat → sign out, a taken email and a wrong password, sign in, and the no-JS form post. The sweep is WebGL, so those tests are marked slow.
 - `e2e/landing.spec.ts` (Playwright) runs on desktop Chromium and a Pixel 7. Every test fails on any console error or hydration warning. It covers:
   - both locales, the `Accept-Language` and cookie redirects, and the language switch keeping the path
   - localized 404s
@@ -256,6 +290,7 @@ src/
 │   ├── globals.css              # Tokens (@theme), dark mode, JA typography, glass fallback, keyframes
 │   ├── robots.ts / sitemap.ts / icon.svg
 │   ├── api/chat/route.ts        # Mock RAG stream (AI SDK UI message protocol)
+│   ├── api/auth/session/route.ts # Who is signed in (for prerendered pages)
 │   └── [lang]/
 │       ├── layout.tsx           # Root layout: <html lang>, metadata + hreflang, theme boot script, analytics
 │       ├── page.tsx             # Home composition
@@ -266,6 +301,7 @@ src/
 │       ├── blog/page.tsx        # Blog index (featured + filterable grid)
 │       ├── blog/[slug]/page.tsx # Blog post (MDX)
 │       ├── blog/rss.xml/route.ts # RSS feed per locale
+│       ├── (auth)/              # layout.tsx (AuthShell), sign-in/, sign-up/
 │       └── chat/                # layout.tsx (ChatApp), page.tsx, [id]/page.tsx
 ├── content/
 │   ├── site.ts                  # Personal details + project metadata
@@ -283,6 +319,7 @@ src/
 │   ├── sections/                # Hero, Features, Projects, ScrollStory, Footer
 │   ├── blog/                    # Post cards, BlogIndex (search + topics), ShareBar, TableOfContents, ReadingProgress, MDX extras
 │   ├── chat/                    # ChatApp, ChatSidebar, ChatThread, MessageView, Markdown, Composer, icons
+│   ├── auth/                    # AuthShell, AuthForm, LensShowcase, PasswordMeter
 │   ├── contact/ContactForm.tsx
 │   ├── theme/ThemeSwitch.tsx
 │   ├── i18n/LocaleSwitch.tsx
@@ -292,6 +329,9 @@ src/
 ├── hooks/                       # useMediaQuery, usePrefersReducedMotion, useTheme
 └── lib/
     ├── actions/contact.ts       # Server Action: validate, rate limit, send
+    ├── actions/auth.ts          # Server Actions: sign in, sign up, sign out
+    ├── auth/                    # schema, session cookie, hashing, user store, useSession
+    ├── rate-limit.ts            # Per-instance sliding-window limiter
     ├── chat/                    # types, models, store (localStorage), useChatModel
     ├── contact.ts               # zod schema + form state types
     ├── theme.ts                 # Theme storage key + boot script
