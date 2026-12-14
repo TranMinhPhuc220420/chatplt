@@ -59,7 +59,7 @@ export function GlassNav({ lang, dict }: GlassNavProps) {
             aria-label={dict.label}
             className="flex items-center gap-2 py-1.5 pr-1.5 pl-6 text-[14px] whitespace-nowrap"
           >
-            <a href={`${home}#top`} className="mr-4 font-semibold tracking-tight">
+            <a href={`${home}#top`} className="mr-2 font-semibold tracking-tight lg:mr-4">
               {site.handle}
               <span className="text-accent-on-dark">
                 {site.domainSuffix}
@@ -70,7 +70,7 @@ export function GlassNav({ lang, dict }: GlassNavProps) {
                 <li key={section}>
                   <a
                     href={`${home}#${section}`}
-                    className={cn("rounded-full px-2.5 py-2 opacity-80 transition hover:opacity-100 lg:px-4", hover)}
+                    className={cn("rounded-full px-2 py-2 opacity-80 transition hover:opacity-100 lg:px-4", hover)}
                   >
                     {dict.sections[section]}
                   </a>
@@ -78,23 +78,33 @@ export function GlassNav({ lang, dict }: GlassNavProps) {
               ))}
               <li>
                 <a
+                  href={`/${lang}/blog`}
+                  className={cn("rounded-full px-2 py-2 opacity-80 transition hover:opacity-100 lg:px-4", hover)}
+                >
+                  {dict.blog}
+                </a>
+              </li>
+              <li>
+                <a
                   href={`/${lang}/chat`}
-                  className={cn("flex items-center gap-1.5 rounded-full px-2.5 py-2 opacity-80 transition hover:opacity-100 lg:px-4", hover)}
+                  className={cn("flex items-center gap-1.5 rounded-full px-2 py-2 opacity-80 transition hover:opacity-100 lg:px-4", hover)}
                 >
                   <SparkIcon />
                   {dict.chat}
                 </a>
               </li>
-              <li>
+              {/* Below xl the bar has no room for it (JA overflows): the mobile sheet and the chat header have it. */}
+              <li className="hidden xl:list-item">
                 <a
                   href={`/${lang}/sign-in`}
-                  className={cn("rounded-full px-2.5 py-2 opacity-80 transition hover:opacity-100 lg:px-4", hover)}
+                  className={cn("rounded-full px-2 py-2 opacity-80 transition hover:opacity-100 lg:px-4", hover)}
                 >
                   {dict.signIn}
                 </a>
               </li>
+              {/* Between md and lg the bar is too tight for it; the footer still has the switch. */}
               {otherLocales.map((locale) => (
-                <li key={locale}>
+                <li key={locale} className="hidden lg:list-item">
                   <LocaleLink
                     locale={locale}
                     className={cn("rounded-full px-2 py-2 opacity-60 transition hover:opacity-100 lg:px-3", hover)}
@@ -148,6 +158,14 @@ export function GlassNav({ lang, dict }: GlassNavProps) {
                     </a>
                   </li>
                 ))}
+                <li>
+                  <a
+                    href={`/${lang}/blog`}
+                    className={cn("block rounded-[20px] px-4 py-3 text-[17px] transition", hover)}
+                  >
+                    {dict.blog}
+                  </a>
+                </li>
                 <li>
                   <a
                     href={`/${lang}/chat`}

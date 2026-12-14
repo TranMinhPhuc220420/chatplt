@@ -29,6 +29,7 @@ export function Footer({ lang, dict, showContact = true }: FooterProps) {
         { label: dict.footer.whatIDo, href: `${home}#work` },
         { label: dict.nav.sections.projects, href: `${home}#projects` },
         { label: dict.nav.sections.story, href: `${home}#story` },
+        { label: dict.nav.blog, href: `${home}/blog` },
       ],
     },
     {
