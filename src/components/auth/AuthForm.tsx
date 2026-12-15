@@ -148,7 +148,8 @@ export function AuthForm({ mode, lang, dict, demo }: AuthFormProps) {
             onClick={() => setShowPassword((shown) => !shown)}
             aria-pressed={showPassword}
             aria-label={showPassword ? dict.password.hideLabel : dict.password.showLabel}
-            className="rounded-full px-2 py-0.5 text-fine font-semibold opacity-70 transition hover:bg-current/10 hover:opacity-100"
+            // Negative margin: a 32px target without pushing the field down.
+            className="-my-1.5 min-h-8 rounded-full px-3 text-fine font-semibold opacity-80 transition hover:bg-current/10 hover:opacity-100"
           >
             {showPassword ? dict.password.hide : dict.password.show}
           </button>

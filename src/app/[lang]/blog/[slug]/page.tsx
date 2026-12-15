@@ -128,7 +128,7 @@ export default async function BlogPostPage({ params }: PageProps<"/[lang]/blog/[
             <CoverArt cover={post.cover} />
             <div aria-hidden className="absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-black/20" />
             <div className="relative mx-auto w-full max-w-apple-wide px-4 pt-32 pb-6 md:px-6 md:pb-10">
-              <a href={`/${lang}/blog`} className="mb-6 inline-block text-body text-white/80 hover:text-white hover:underline">
+              <a href={`/${lang}/blog`} className="mb-4 inline-block py-2 text-body text-white/80 hover:text-white hover:underline">
                 <span aria-hidden>‹ </span>
                 {b.back}
               </a>

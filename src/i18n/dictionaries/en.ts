@@ -153,6 +153,7 @@ const en = {
     language: "Language",
   },
   caseStudy: {
+    eyebrow: "Case study",
     back: "All projects",
     role: "Role",
     year: "Year",
@@ -363,6 +364,8 @@ const en = {
     title: "This page slipped through the glass.",
     body: "The page you're looking for doesn't exist or has moved.",
     home: "Back to home",
+    metaTitle: "Page not found",
+    suggestions: "Or try one of these",
   },
 };
 

@@ -25,6 +25,7 @@ interface GlassNavProps {
 export function GlassNav({ lang, dict }: GlassNavProps) {
   const headerRef = useRef<HTMLElement>(null);
   const sheetRef = useRef<HTMLDivElement>(null);
+  const toggleRef = useRef<HTMLButtonElement>(null);
   const isWide = useMediaQuery("(min-width: 768px)");
   const [menuOpen, setMenuOpen] = useState(false);
   // The mobile menu only exists below md; derive instead of syncing state.
@@ -33,12 +34,26 @@ export function GlassNav({ lang, dict }: GlassNavProps) {
   // Absolute anchors so the nav also works on case study pages.
   const home = `/${lang}`;
 
-  // Close the mobile menu with Escape.
+  // Close the mobile menu with Escape (focus goes back to the toggle, not
+  // to <body>) or with a tap outside the sheet and the bar.
   useEffect(() => {
     if (!showMenu) return;
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setMenuOpen(false);
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      setMenuOpen(false);
+      toggleRef.current?.focus();
+    };
+    const onPointerDown = (e: PointerEvent) => {
+      const target = e.target as Node;
+      if (sheetRef.current?.contains(target) || headerRef.current?.contains(target)) return;
+      setMenuOpen(false);
+    };
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    document.addEventListener("pointerdown", onPointerDown);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      document.removeEventListener("pointerdown", onPointerDown);
+    };
   }, [showMenu]);
 
   const hover = "hover:bg-current/10";
@@ -113,13 +128,14 @@ export function GlassNav({ lang, dict }: GlassNavProps) {
               ))}
             </ul>
             <button
+              ref={toggleRef}
               type="button"
               aria-expanded={showMenu}
               aria-controls="mobile-menu"
               aria-label={showMenu ? dict.closeMenu : dict.openMenu}
               onClick={() => setMenuOpen((open) => !open)}
               className={cn(
-                "flex size-9 items-center justify-center rounded-full transition md:hidden",
+                "flex size-11 items-center justify-center rounded-full transition md:hidden",
                 hover,
               )}
             >

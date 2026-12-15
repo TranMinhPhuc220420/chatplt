@@ -85,15 +85,16 @@ export function AuthShell({ lang, dict, skip }: AuthShellProps) {
       <MeshBackdrop />
 
       <div className="relative grid min-h-[100svh] lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
-        <div className="hidden lg:sticky lg:top-0 lg:block lg:h-[100svh]">
+        {/* Landmarks (aside, header, main), so no content sits outside one. */}
+        <aside aria-label={dict.showcase.eyebrow} className="hidden lg:sticky lg:top-0 lg:block lg:h-[100svh]">
           <LensShowcase dict={dict.showcase} />
-        </div>
+        </aside>
 
         <div className="flex flex-col px-4 pt-6 pb-10 sm:px-8">
-          <div className="flex items-center justify-between text-[14px]">
+          <header className="flex items-center justify-between text-[14px]">
             <a
               href={`/${lang}`}
-              className="flex items-center gap-1.5 rounded-full px-3 py-2 text-white/80 transition hover:bg-white/10 hover:text-white"
+              className="flex min-h-11 items-center gap-1.5 rounded-full px-3 py-2 text-white/80 transition hover:bg-white/10 hover:text-white"
             >
               <span aria-hidden>←</span>
               {dict.backHome}
@@ -102,10 +103,10 @@ export function AuthShell({ lang, dict, skip }: AuthShellProps) {
               <LocaleLink
                 key={locale}
                 locale={locale}
-                className="rounded-full px-3 py-2 text-white/70 transition hover:bg-white/10 hover:text-white"
+                className="flex min-h-11 items-center rounded-full px-3 py-2 text-white/80 transition hover:bg-white/10 hover:text-white"
               />
             ))}
-          </div>
+          </header>
 
           <main id="main" className="flex flex-1 flex-col items-center justify-center py-10">
             {/* Below lg the showcase is gone: keep its message as a short header. */}
