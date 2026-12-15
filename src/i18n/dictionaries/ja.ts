@@ -281,6 +281,10 @@ const ja: Dictionary = {
     signedInAs: "{email} でログイン中",
     you: "あなた",
     assistant: "アシスタント",
+    citeSource: "参照元 {n}：{title}",
+    edit: "メッセージを編集",
+    editMessage: "メッセージを編集",
+    saveEdit: "保存して送信",
   },
   auth: {
     meta: {

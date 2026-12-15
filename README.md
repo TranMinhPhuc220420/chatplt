@@ -109,8 +109,12 @@ The form is a Server Action (`src/lib/actions/contact.ts`) with `useActionState`
 - **URLs:** `/chat` for a new chat, `/chat/<id>` once the first message is sent. Switching chats only changes the URL (History API), so the layout never remounts.
 - **Messages:**
   - Markdown with GFM (tables, task lists) and code blocks with a copy button. No raw HTML is rendered, so model output can't inject markup.
+  - **Syntax highlighting** for fenced code, from a tiny built-in tokenizer (`src/lib/chat/highlight.ts`, no shiki/prism, so the Workers bundle stays small). Colours work in light and dark.
   - A RAG status line ("Searching…" → "Searched 3 sources") and numbered source chips.
+  - **Inline citations:** `[1]`, `[2]`… in an answer become small chips linked to the matching source chip (focus + highlight, named e.g. "Source 1: Product handbook"). Only numbers with a matching source are linked; code is left alone (`src/lib/chat/citations.ts`, a remark plugin).
   - Copy, regenerate, stop and error-with-retry.
+  - **Edit a sent message:** Edit opens it inline (Enter saves, Shift+Enter adds a newline, Esc cancels, IME-safe). Saving keeps its attachments, drops everything after it and regenerates (`sendMessage({ text, files, messageId })`).
+  - **Scrolling:** the thread follows the stream only while you're at the bottom. Scrolling up (wheel, touch, keys) stops following at once; a "Scroll to latest" button appears, with a dot when new content arrived below.
 - **Composer:**
   - Auto-growing textarea. Enter sends, Shift+Enter adds a newline.
   - **IME-safe**, so Enter that confirms Japanese or Vietnamese input doesn't send.
@@ -124,7 +128,8 @@ The form is a Server Action (`src/lib/actions/contact.ts`) with `useActionState`
 |---|---|
 | Layout + routing shell (sidebar, header, model picker) | `src/components/chat/ChatApp.tsx`, in `app/[lang]/chat/layout.tsx` |
 | One conversation (`useChat` from `@ai-sdk/react`) | `src/components/chat/ChatThread.tsx` |
-| Message rendering, sources, Markdown | `MessageView.tsx`, `Markdown.tsx` |
+| Message rendering, sources, Markdown, inline editing | `MessageView.tsx`, `Markdown.tsx`, `MessageEditor.tsx` |
+| Citation remark plugin, code highlighter | `src/lib/chat/citations.ts`, `src/lib/chat/highlight.ts` |
 | Composer | `Composer.tsx` |
 | History (localStorage, swappable for a server API) | `src/lib/chat/store.ts` |
 | Message / data-part types | `src/lib/chat/types.ts` |
@@ -144,7 +149,7 @@ The client uses the [AI SDK UI message stream protocol](https://ai-sdk.dev/docs/
   "id": "conversation-id",
   "messages": [{ "id": "…", "role": "user", "parts": [{ "type": "text", "text": "…" }, { "type": "file", "mediaType": "application/pdf", "filename": "a.pdf", "url": "data:…" }] }],
   "trigger": "submit-message",   // or "regenerate-message"
-  "messageId": "…",              // present when regenerating
+  "messageId": "…",              // present when regenerating, or when an edited user message is resent
   "model": "claude",             // app alias: map it to a provider model id server-side
   "locale": "en"
 }
@@ -166,6 +171,7 @@ data: [DONE]
 ```
 
 - Writing `data-retrieval` twice with the same `id` updates the same part in place.
+- Cite sources in the answer text as `[1]`, `[2]`…, numbered in the order the `source-*` chunks were sent; the UI links them to the source chips.
 - On failure, send `{"type":"error","errorText":"…"}`. The UI shows its own localized message and a retry.
 - Stop works by aborting the HTTP request, so check for client disconnects and cancel the LLM call.
 
@@ -173,7 +179,7 @@ data: [DONE]
 
 - Server-side conversation storage per signed-in user, replacing `src/lib/chat/store.ts` (sign-in exists: see below).
 - A real ingestion flow: upload to an endpoint that chunks and embeds, returning document ids. Today attachments are sent inline as data URLs and only their names are persisted.
-- Inline citation markers (`[1]` linked to the source chips), editing a sent message, LLM-generated titles, syntax highlighting.
+- LLM-generated titles.
 
 ## Sign in / sign up
 

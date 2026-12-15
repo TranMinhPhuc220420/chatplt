@@ -283,6 +283,10 @@ const en = {
     signedInAs: "Signed in as {email}",
     you: "You",
     assistant: "Assistant",
+    citeSource: "Source {n}: {title}",
+    edit: "Edit message",
+    editMessage: "Edit your message",
+    saveEdit: "Save & send",
   },
   auth: {
     meta: {
