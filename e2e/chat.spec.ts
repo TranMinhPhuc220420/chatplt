@@ -138,4 +138,104 @@ test.describe("chat", () => {
     const res = await request.post("/api/chat", { data: { messages: "nope" } });
     expect(res.status()).toBe(400);
   });
+
+  test("inline citations link to their sources; code is highlighted", async ({ page }) => {
+    await gotoReady(page, "/en/chat");
+    await composer(page).fill("How do refunds work?");
+    await composer(page).press("Enter");
+    await expect(page.getByRole("region", { name: "Sources" })).toBeVisible({ timeout: 20_000 });
+
+    const answer = page.locator("[data-role=assistant]");
+    // The mock cites [1][2] and [3]; each becomes a chip named after its source.
+    await expect(answer.getByRole("link", { name: "Source 1: Product handbook" })).toBeVisible();
+    await expect(answer.getByRole("link", { name: "Source 3: Support FAQ" })).toBeVisible();
+    await expect(answer.locator("[data-citation]")).toHaveCount(3);
+    await expect(answer.getByText("[1]")).toHaveCount(0);
+
+    await answer.getByRole("link", { name: "Source 2: API guidelines" }).click();
+    const chip = answer.locator("[data-source='2']");
+    await expect(chip).toBeFocused();
+    await expect(chip).toHaveAttribute("data-active", "true");
+    await expect(page).toHaveURL(/\/en\/chat\/[\w-]+$/);
+
+    // Fenced code gets token colours, and copying still yields the plain source.
+    const code = answer.locator("pre code");
+    await expect(code.locator("span").first()).toBeVisible();
+    await expect(code.getByText("async", { exact: true })).toHaveClass(/text-/);
+    await expect(code).toContainText("docs = await retriever.search(req.last_user_text, k=5)");
+  });
+
+  test("editing a sent message replaces it and regenerates", async ({ page }) => {
+    await gotoReady(page, "/en/chat");
+    await composer(page).fill("How do refunds work?");
+    await composer(page).press("Enter");
+    await expect(page.getByRole("region", { name: "Sources" })).toBeVisible({ timeout: 20_000 });
+
+    const user = page.locator("[data-role=user]");
+    const edit = user.getByRole("button", { name: "Edit message" });
+    await edit.click();
+    const editor = page.getByRole("textbox", { name: "Edit your message" });
+    await expect(editor).toHaveValue("How do refunds work?");
+    // Esc cancels and gives focus back to the Edit button.
+    await editor.press("Escape");
+    await expect(editor).toBeHidden();
+    await expect(edit).toBeFocused();
+
+    await edit.click();
+    await editor.fill("What about shipping?");
+    // Enter that confirms an IME conversion must not save.
+    await editor.dispatchEvent("keydown", { key: "Enter", isComposing: true, keyCode: 229 });
+    await expect(editor).toBeVisible();
+    await editor.press("Enter");
+
+    await expect(editor).toBeHidden();
+    await expect(user).toHaveCount(1);
+    await expect(user).toContainText("What about shipping?");
+    const answer = page.locator("[data-role=assistant]");
+    await expect(answer).toHaveCount(1);
+    await expect(answer).toContainText("What about shipping?", { timeout: 20_000 });
+    await expect(page.getByRole("region", { name: "Sources" })).toBeVisible({ timeout: 20_000 });
+
+    // The edit is what gets saved.
+    await page.reload();
+    await expect(page.locator("[data-role=user]")).toContainText("What about shipping?");
+  });
+
+  test("scrolling up stops auto-follow and shows a jump to latest", async ({ page }) => {
+    const long = Array.from({ length: 12 }, (_, i) => `Paragraph ${i + 1}. ${"Lorem ipsum dolor sit amet. ".repeat(12)}`).join("\n\n");
+    const now = Date.now();
+    const messages = Array.from({ length: 6 }, (_, i) => [
+      { id: `u-${i}`, role: "user", parts: [{ type: "text", text: `Question ${i + 1}` }] },
+      { id: `a-${i}`, role: "assistant", parts: [{ type: "text", text: long }] },
+    ]).flat();
+    const seed = [{ id: "long-thread", title: "Long thread", createdAt: now, updatedAt: now, messages }];
+    await page.addInitScript((list) => {
+      if (!localStorage.getItem("chat:conversations:v1")) localStorage.setItem("chat:conversations:v1", JSON.stringify(list));
+    }, seed);
+    await gotoReady(page, "/en/chat/long-thread");
+
+    const scroller = page.locator("[data-chat-scroller]");
+    const distance = () => scroller.evaluate((el) => el.scrollHeight - el.scrollTop - el.clientHeight);
+    const jump = page.getByRole("button", { name: "Scroll to latest message" });
+    // Opens at the latest message, with no jump button. (The first evaluate can
+    // wait seconds for the main thread while the glass draws in software on CI.)
+    await expect.poll(distance, { timeout: 15_000 }).toBeLessThan(8);
+    await expect(jump).toHaveCount(0);
+
+    await composer(page).fill("One more question");
+    await composer(page).press("Enter");
+    // Scroll up while the answer streams: the thread must stay where the reader is.
+    await scroller.evaluate((el) => {
+      el.dispatchEvent(new WheelEvent("wheel", { deltaY: -400, bubbles: true }));
+      el.scrollTop = 0;
+    });
+    await expect(jump).toBeVisible();
+    await expect(page.getByRole("region", { name: "Sources" })).toBeVisible({ timeout: 20_000 });
+    expect(await scroller.evaluate((el) => el.scrollTop)).toBeLessThan(50);
+    await expect(page.locator("[data-unseen]")).toBeVisible();
+
+    await jump.click();
+    await expect.poll(distance, { timeout: 15_000 }).toBeLessThan(8);
+    await expect(jump).toHaveCount(0);
+  });
 });
