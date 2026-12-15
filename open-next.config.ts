@@ -7,6 +7,13 @@ import staticAssetsIncrementalCache from "@opennextjs/cloudflare/overrides/incre
  * option and no R2 bucket needed. Switch to the R2 incremental cache if you
  * add revalidation later. See https://opennext.js.org/cloudflare/caching
  */
-export default defineCloudflareConfig({
-  incrementalCache: staticAssetsIncrementalCache,
-});
+const config = {
+  ...defineCloudflareConfig({
+    incrementalCache: staticAssetsIncrementalCache,
+  }),
+  // OpenNext defaults to `npm run build`, which on Workers Builds (WORKERS_CI=1)
+  // runs this OpenNext build again (scripts/build.mjs). Call Next directly.
+  buildCommand: "npx next build",
+};
+
+export default config;
