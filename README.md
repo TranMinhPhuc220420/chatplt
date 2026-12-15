@@ -105,7 +105,9 @@ The form is a Server Action (`src/lib/actions/contact.ts`) with `useActionState`
 
 **What's in the UI**
 
-- **Sidebar:** history grouped by Today / Yesterday / Previous 7 days / Older. Each chat can be renamed or deleted (delete asks for confirmation in a dialog). On mobile the sidebar is a drawer; on desktop it can be collapsed.
+- **Sidebar:** history grouped by Pinned / Today / Yesterday / Previous 7 days / Older, with search. Each chat's "…" menu can pin or unpin it, rename it, copy its link, export it as Markdown, or delete it (delete asks for confirmation in a dialog). Pins are stored with the history and never fall off its 100-chat cap. The open chat is kept scrolled into view, and opening an old chat doesn't move it to the top. On mobile the sidebar is a drawer; on desktop it can be collapsed.
+- **Header (desktop):** a "…" menu for the open chat (pin, copy link, export as Markdown) and the keyboard shortcuts. On phones the same actions are in the chat's sidebar menu.
+- **Export and links:** the Markdown export has the title, the date, each turn under "You" / "Assistant", attachment names and numbered sources. A copied link opens the chat on the same device only, since history is in localStorage.
 - **URLs:** `/chat` for a new chat, `/chat/<id>` once the first message is sent. Switching chats only changes the URL (History API), so the layout never remounts.
 - **Messages:**
   - Markdown with GFM (tables, task lists) and code blocks with a copy button. No raw HTML is rendered, so model output can't inject markup.
@@ -118,7 +120,16 @@ The form is a Server Action (`src/lib/actions/contact.ts`) with `useActionState`
 - **Composer:**
   - Auto-growing textarea. Enter sends, Shift+Enter adds a newline.
   - **IME-safe**, so Enter that confirms Japanese or Vietnamese input doesn't send.
-  - Attachments: PDF, TXT, MD, DOCX, up to 5 files of 5 MB each.
+  - Attachments: PDF, TXT, MD, DOCX, up to 5 files of 5 MB each. Pick them with the paperclip, drop them anywhere on the chat (an overlay shows the drop target), or paste them. All three go through the same validation and the same "skipped" message.
+- **Keyboard shortcuts** (⌘ on Apple platforms, Ctrl elsewhere; the list is in a dialog from <kbd>⌘/Ctrl</kbd>+<kbd>/</kbd>, the header menu or the account menu):
+
+  | Keys | Action |
+  |---|---|
+  | ⌘/Ctrl + Shift + O | New chat |
+  | ⌘/Ctrl + K | Search chats (opens the sidebar or drawer) |
+  | / | Focus the message box (when not typing in another field) |
+  | Esc | Stop generating (not while a dialog, menu or the drawer has it) |
+  | ⌘/Ctrl + / | Show the shortcuts |
 - **Model picker:** Claude / Gemini / GPT. The choice is remembered and sent as `model` with every request.
 - **Theming and i18n:** EN/JA, dark mode, `noindex`.
 
@@ -130,7 +141,8 @@ The form is a Server Action (`src/lib/actions/contact.ts`) with `useActionState`
 | One conversation (`useChat` from `@ai-sdk/react`) | `src/components/chat/ChatThread.tsx` |
 | Message rendering, sources, Markdown, inline editing | `MessageView.tsx`, `Markdown.tsx`, `MessageEditor.tsx` |
 | Citation remark plugin, code highlighter | `src/lib/chat/citations.ts`, `src/lib/chat/highlight.ts` |
-| Composer | `Composer.tsx` |
+| Composer (validation, paste, drop target for files) | `Composer.tsx` |
+| Shortcuts dialog, Markdown export, shell icons | `ShortcutsDialog.tsx`, `ExportMarkdown.ts`, `shell-icons.tsx` |
 | History (localStorage, swappable for a server API) | `src/lib/chat/store.ts` |
 | Message / data-part types | `src/lib/chat/types.ts` |
 | Model aliases + API URL | `src/lib/chat/models.ts` |

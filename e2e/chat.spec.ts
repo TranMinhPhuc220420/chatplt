@@ -241,3 +241,175 @@ test.describe("chat", () => {
     await expect(jump).toHaveCount(0);
   });
 });
+
+test.describe("chat shell", () => {
+  type Seed = { id: string; title: string; ageMs?: number; pinned?: boolean };
+  /** Put conversations in localStorage before the app loads. */
+  const seedHistory = (page: import("@playwright/test").Page, items: Seed[]) => {
+    const now = Date.now();
+    const list = items.map(({ id, title, ageMs = 0, pinned }, i) => ({
+      id,
+      title,
+      pinned,
+      createdAt: now - (ageMs || i * 1000),
+      updatedAt: now - (ageMs || i * 1000),
+      messages: [
+        { id: `${id}-u`, role: "user", parts: [{ type: "text", text: title }] },
+        {
+          id: `${id}-a`,
+          role: "assistant",
+          parts: [
+            { type: "text", text: `About **${title}**.` },
+            { type: "source-url", sourceId: "s1", url: "https://example.com/doc", title: "Example doc" },
+          ],
+        },
+      ],
+    }));
+    return page.addInitScript((data) => {
+      // Only seed once: later navigations in the test keep what the app saved.
+      if (!sessionStorage.getItem("seeded")) {
+        localStorage.setItem("chat:conversations:v1", JSON.stringify(data));
+        sessionStorage.setItem("seeded", "1");
+      }
+    }, list);
+  };
+
+  const openSidebar = async (page: import("@playwright/test").Page) => {
+    if (await page.locator("#chat-sidebar").evaluate((el) => (el as HTMLElement).inert)) {
+      await page.getByRole("button", { name: "Open sidebar" }).click();
+    }
+    return page.getByRole("navigation", { name: "Chats" });
+  };
+
+  /** Open a chat's "…" menu. On desktop it shows on hover, as for a mouse. */
+  const openRowMenu = async (page: import("@playwright/test").Page, title: string) => {
+    const history = await openSidebar(page);
+    await history.getByRole("listitem").filter({ hasText: title }).hover();
+    await history.getByRole("button", { name: `Options for ${title}` }).click();
+    return history;
+  };
+
+  test("keyboard shortcuts: help, search, focus, new chat", async ({ page }) => {
+    await seedHistory(page, [
+      { id: "seed-0", title: "Refund policy" },
+      { id: "seed-1", title: "API rate limits" },
+    ]);
+    await gotoReady(page, "/en/chat/seed-0");
+    // The thread renders once the app has hydrated, and its shortcuts with it.
+    await expect(page.locator("[data-role=user]")).toBeVisible();
+
+    await page.keyboard.press("Control+/");
+    const help = page.getByRole("dialog", { name: "Keyboard shortcuts" });
+    await expect(help).toBeVisible();
+    await expect(help).toContainText("Search chats");
+    await expect(help).toContainText("Ctrl+K");
+    await page.keyboard.press("Escape");
+    await expect(help).toBeHidden();
+
+    // Ctrl+K opens the sidebar (the drawer on phones) and focuses the search.
+    await page.keyboard.press("Control+k");
+    await expect(page.getByRole("searchbox", { name: "Search chats" })).toBeFocused();
+
+    // "/" focuses the composer, but types normally inside another field.
+    await page.keyboard.type("/");
+    await expect(page.getByRole("searchbox", { name: "Search chats" })).toHaveValue("/");
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    await page.keyboard.press("/");
+    await expect(composer(page)).toBeFocused();
+    await expect(composer(page)).toHaveValue("");
+
+    await page.keyboard.press("Control+Shift+O");
+    await expect(page).toHaveURL(/\/en\/chat$/);
+    await expect(page.getByRole("heading", { name: "What can I help you find?" })).toBeVisible();
+  });
+
+  test("Esc stops generating", async ({ page }) => {
+    await gotoReady(page, "/en/chat");
+    // "/slow" holds the mock's retrieval step, so Esc always lands mid-stream.
+    await composer(page).fill("/slow Tell me everything");
+    await composer(page).press("Enter");
+    await expect(page.getByRole("button", { name: "Stop generating" })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("button", { name: "Send message" })).toBeVisible();
+    await expect(page.getByRole("region", { name: "Sources" })).toHaveCount(0);
+  });
+
+  test("files can be dropped on the chat or pasted, with the same validation", async ({ page }) => {
+    await gotoReady(page, "/en/chat");
+    const files = await page.evaluateHandle(() => {
+      const dt = new DataTransfer();
+      dt.items.add(new File(["# Notes"], "notes.md"));
+      dt.items.add(new File(["png"], "photo.png", { type: "image/png" }));
+      return dt;
+    });
+    const main = page.locator("main");
+    const overlay = page.locator("[data-chat-dropzone]");
+    await expect(overlay).toBeHidden();
+    await main.dispatchEvent("dragenter", { dataTransfer: files });
+    await expect(overlay).toBeVisible();
+    await expect(overlay).toContainText("Drop files to attach");
+    await main.dispatchEvent("drop", { dataTransfer: files });
+    await expect(overlay).toBeHidden();
+    await expect(page.getByRole("button", { name: "Remove notes.md" })).toBeVisible();
+    await expect(page.getByText("photo.png was skipped")).toBeVisible();
+
+    await composer(page).evaluate((el) => {
+      const dt = new DataTransfer();
+      dt.items.add(new File(["hello"], "pasted.txt", { type: "text/plain" }));
+      el.dispatchEvent(new ClipboardEvent("paste", { clipboardData: dt, bubbles: true, cancelable: true }));
+    });
+    await expect(page.getByRole("button", { name: "Remove pasted.txt" })).toBeVisible();
+    await expect(composer(page)).toHaveValue("");
+  });
+
+  test("pin, copy link and export a chat from its sidebar menu", async ({ page, context }) => {
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    await seedHistory(page, [
+      { id: "seed-0", title: "Refund policy" },
+      { id: "seed-1", title: "API rate limits" },
+      { id: "seed-2", title: "Quarterly roadmap" },
+    ]);
+    await gotoReady(page, "/en/chat/seed-0");
+    let history = await openRowMenu(page, "Quarterly roadmap");
+    await page.getByRole("menuitem", { name: "Pin" }).click();
+    await expect(history.getByRole("heading", { name: "Pinned" })).toBeVisible();
+    await expect(history.getByRole("link").first()).toHaveText("Quarterly roadmap");
+
+    // Pins live in the stored history.
+    await page.reload();
+    await page.waitForLoadState("networkidle");
+    history = await openSidebar(page);
+    await expect(history.getByRole("link").first()).toHaveText("Quarterly roadmap");
+
+    await openRowMenu(page, "Quarterly roadmap");
+    await page.getByRole("menuitem", { name: "Copy link" }).click();
+    await expect(page.getByRole("status").filter({ hasText: "Link copied" })).toBeVisible();
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(/\/en\/chat\/seed-2$/);
+
+    await openRowMenu(page, "Quarterly roadmap");
+    const download = page.waitForEvent("download");
+    await page.getByRole("menuitem", { name: "Export as Markdown" }).click();
+    const file = await download;
+    expect(file.suggestedFilename()).toBe("Quarterly-roadmap.md");
+    const text = await (await import("node:fs/promises")).readFile((await file.path())!, "utf8");
+    expect(text).toContain("# Quarterly roadmap");
+    expect(text).toContain("### You");
+    expect(text).toContain("About **Quarterly roadmap**.");
+    expect(text).toContain("1. [Example doc](https://example.com/doc)");
+
+    history = await openRowMenu(page, "Quarterly roadmap");
+    await page.getByRole("menuitem", { name: "Unpin" }).click();
+    await expect(history.getByRole("heading", { name: "Pinned" })).toHaveCount(0);
+  });
+
+  test("the open chat is scrolled into view in a long history", async ({ page }) => {
+    const items = Array.from({ length: 40 }, (_, i) => ({ id: `seed-${i}`, title: `Conversation ${i}`, ageMs: (i + 1) * 3_600_000 * 6 }));
+    await seedHistory(page, items);
+    await gotoReady(page, "/en/chat/seed-39");
+    const history = await openSidebar(page);
+    await expect(history.locator('[aria-current="page"]')).toHaveText("Conversation 39");
+    await expect(history.locator('[aria-current="page"]')).toBeInViewport();
+    // Opening an old chat doesn't move it to the top of the history.
+    await expect(history.getByRole("link").first()).toHaveText("Conversation 0");
+  });
+});

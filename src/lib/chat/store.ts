@@ -12,23 +12,30 @@ import type { ChatMessage, Conversation } from "./types";
 const STORAGE_KEY = "chat:conversations:v1";
 const MAX_CONVERSATIONS = 100;
 
+/** A stored conversation. `pinned` is optional, so entries saved before pins existed still read. */
+export type StoredConversation = Conversation & { pinned?: boolean };
+
 type Listener = () => void;
 const listeners = new Set<Listener>();
-let cache: Conversation[] | null = null;
+let cache: StoredConversation[] | null = null;
 
-function read(): Conversation[] {
+function read(): StoredConversation[] {
   if (cache) return cache;
   try {
     const parsed = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "[]");
-    cache = Array.isArray(parsed) ? (parsed as Conversation[]) : [];
+    cache = Array.isArray(parsed) ? (parsed as StoredConversation[]) : [];
   } catch {
     cache = [];
   }
   return cache;
 }
 
-function write(next: Conversation[]) {
-  cache = [...next].sort((a, b) => b.updatedAt - a.updatedAt).slice(0, MAX_CONVERSATIONS);
+function write(next: StoredConversation[]) {
+  const sorted = [...next].sort((a, b) => b.updatedAt - a.updatedAt);
+  // The cap drops the oldest unpinned chats first: a pin is a promise to keep it.
+  const pinned = sorted.filter((c) => c.pinned).length;
+  let unpinnedLeft = Math.max(0, MAX_CONVERSATIONS - pinned);
+  cache = sorted.filter((c) => c.pinned || unpinnedLeft-- > 0);
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(cache));
   } catch {
@@ -53,7 +60,7 @@ function subscribe(listener: Listener) {
 }
 
 /** `null` until hydrated on the client, so the server and first render agree. */
-export function useConversations(): Conversation[] | null {
+export function useConversations(): StoredConversation[] | null {
   return useSyncExternalStore(subscribe, read, () => null);
 }
 
@@ -79,15 +86,24 @@ export const conversations = {
     const now = Date.now();
     const list = read();
     const existing = list.find((c) => c.id === id);
-    const next: Conversation = existing
-      ? { ...existing, messages: stripFileData(messages), updatedAt: now }
-      : { id, title: fallbackTitle, createdAt: now, updatedAt: now, messages: stripFileData(messages) };
+    const stripped = stripFileData(messages);
+    // Opening a chat saves it once as it settles; with nothing new, don't move it
+    // to the top of the history as if it had just been used.
+    if (existing && JSON.stringify(existing.messages) === JSON.stringify(stripped)) return;
+    const next: StoredConversation = existing
+      ? { ...existing, messages: stripped, updatedAt: now }
+      : { id, title: fallbackTitle, createdAt: now, updatedAt: now, messages: stripped };
     write([next, ...list.filter((c) => c.id !== id)]);
   },
   rename(id: string, title: string) {
     const trimmed = title.trim();
     if (!trimmed) return;
     write(read().map((c) => (c.id === id ? { ...c, title: trimmed } : c)));
+  },
+  /** Pinned chats sit in their own group at the top of the sidebar. */
+  setPinned(id: string, pinned: boolean) {
+    // Not a change to the chat itself: keep `updatedAt`, so it returns to its place when unpinned.
+    write(read().map((c) => (c.id === id ? { ...c, pinned: pinned || undefined } : c)));
   },
   remove(id: string) {
     write(read().filter((c) => c.id !== id));
