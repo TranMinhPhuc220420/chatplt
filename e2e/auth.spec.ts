@@ -99,7 +99,11 @@ test.describe("auth", () => {
     await expect(meter).toHaveAttribute("aria-valuenow", "1", SLOW);
     await password(page).fill("Glass-2026!");
     await expect(meter).toHaveAttribute("aria-valuenow", "4", SLOW);
-    await page.getByRole("button", { name: "Show password" }).click();
+    // Keyboard, not click: on a CI runner the software-rendered glass can starve
+    // requestAnimationFrame, so Playwright's "stable" check never settles.
+    const toggle = page.getByRole("button", { name: "Show password" });
+    await toggle.focus();
+    await page.keyboard.press("Enter");
     await expect(password(page)).toHaveAttribute("type", "text", SLOW);
   });
 

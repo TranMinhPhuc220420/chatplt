@@ -40,7 +40,9 @@ test.describe("chat", () => {
 
   test("stop ends generation early", async ({ page }) => {
     await gotoReady(page, "/en/chat");
-    await composer(page).fill("Tell me everything");
+    // "/slow" holds the mock's retrieval step long enough that a slow runner
+    // can't miss the window between send and stop.
+    await composer(page).fill("/slow Tell me everything");
     await composer(page).press("Enter");
     const stop = page.getByRole("button", { name: "Stop generating" });
     await stop.click();
