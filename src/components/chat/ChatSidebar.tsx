@@ -26,6 +26,7 @@ import type { StoredConversation as Conversation } from "@/lib/chat/store";
 import { GlassIconButton } from "./GlassIconButton";
 import { ArrowLeftIcon, CloseIcon, MoreIcon, NewChatIcon, PencilIcon, SearchIcon, SidebarIcon, TrashIcon } from "./icons";
 import { DownloadIcon, LinkIcon, PinIcon, UnpinIcon } from "./shell-icons";
+import { shortcutHint, useIsApple } from "./ShortcutsDialog";
 
 type ChatDict = Dictionary["chat"];
 type GroupKey = keyof ChatDict["groups"] | "pinned";
@@ -208,6 +209,7 @@ export function ChatSidebar({
   // The conversation waiting for a delete confirmation, if any.
   const [pending, setPending] = useState<Conversation | null>(null);
   const [query, setQuery] = useState("");
+  const searchShortcut = shortcutHint(["mod", "K"], useIsApple());
   const deferredQuery = useDeferredValue(query.trim().toLocaleLowerCase());
 
   const groups = useMemo(() => {
@@ -254,12 +256,22 @@ export function ChatSidebar({
             <input
               id={CHAT_SEARCH_ID}
               type="search"
+              aria-keyshortcuts={searchShortcut.aria}
               value={query}
               onChange={(e) => setQuery(e.currentTarget.value)}
               onKeyDown={(e) => e.key === "Escape" && query && (e.stopPropagation(), setQuery(""))}
               placeholder={dict.search}
               className="h-9 w-full min-w-0 rounded-lg border border-hairline/70 bg-field pr-8 pl-9 text-[14px] text-ink outline-none placeholder:text-ink-tertiary focus:border-accent [&::-webkit-search-cancel-button]:hidden"
             />
+            {/* Desktop hint for the shortcut, while the field is empty. */}
+            {!query && (
+              <kbd
+                aria-hidden
+                className="pointer-events-none absolute right-2 rounded-md border border-hairline/70 px-1.5 font-sans text-[11px] leading-5 text-ink-tertiary max-md:hidden"
+              >
+                {searchShortcut.label}
+              </kbd>
+            )}
             {query && (
               <button
                 type="button"

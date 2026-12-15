@@ -47,6 +47,16 @@ export function shortcutLabel(keys: string[], apple: boolean): string {
   return apple ? keys.map((k) => APPLE_KEYS[k] ?? k).join("") : keys.map((k) => (k === "mod" ? "Ctrl" : k)).join("+");
 }
 
+/** The aria-keyshortcuts value of a key combination, e.g. "Control+K". */
+export function shortcutAria(keys: string[], apple: boolean): string {
+  return keys.map((k) => (k === "mod" ? (apple ? "Meta" : "Control") : k === "Esc" ? "Escape" : k)).join("+");
+}
+
+/** Tooltip label and aria-keyshortcuts for GlassIconButton's `shortcut`. */
+export function shortcutHint(keys: string[], apple: boolean) {
+  return { label: shortcutLabel(keys, apple), aria: shortcutAria(keys, apple) };
+}
+
 interface ShortcutsDialogProps {
   dict: ChatDict;
   open: boolean;

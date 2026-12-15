@@ -28,7 +28,7 @@ import { chatUrl, downloadConversation } from "./ExportMarkdown";
 import { GlassIconButton } from "./GlassIconButton";
 import { MoreIcon, NewChatIcon, SidebarIcon } from "./icons";
 import { DownloadIcon, KeyboardIcon, LinkIcon, PinIcon, UnpinIcon, UploadIcon } from "./shell-icons";
-import { ShortcutsDialog, shortcutLabel, useIsApple } from "./ShortcutsDialog";
+import { ShortcutsDialog, shortcutHint, shortcutLabel, useIsApple } from "./ShortcutsDialog";
 
 type ChatDict = Dictionary["chat"];
 
@@ -385,7 +385,8 @@ export function ChatApp({ lang, dict, languageLabel }: ChatAppProps) {
           </p>
           <GlassIconButton
             size="lg"
-            label={`${dict.newChat} (${shortcutLabel(["mod", "Shift", "O"], apple)})`}
+            label={dict.newChat}
+            shortcut={shortcutHint(["mod", "Shift", "O"], apple)}
             onClick={newChat}
             className={cn("ml-auto md:ml-0", desktopOpen && "md:hidden")}
           >
