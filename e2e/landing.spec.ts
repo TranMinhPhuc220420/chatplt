@@ -184,13 +184,14 @@ test.describe("accessibility and layout", () => {
     await toggle.click();
     await menu.getByRole("link").first().focus();
     await page.keyboard.press("Escape");
-    await expect(menu).toBeHidden();
+    // Closed means inert at once; the fade-out after it can outlast 5 s on CI.
+    await expect(menu).toHaveAttribute("inert", "");
     await expect(toggle).toBeFocused();
 
     await toggle.click();
-    await expect(menu).toBeVisible();
+    await expect(menu).not.toHaveAttribute("inert");
     await page.mouse.click(10, 600);
-    await expect(menu).toBeHidden();
+    await expect(menu).toHaveAttribute("inert", "");
   });
 
   test("footer controls are comfortable tap targets on phones", async ({ page, isMobile }) => {

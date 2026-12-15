@@ -362,13 +362,17 @@ test.describe("chat shell", () => {
     await expect(composer(page)).toHaveValue("");
   });
 
-  test("pin, copy link and export a chat from its sidebar menu", async ({ page, context }) => {
-    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
-    await seedHistory(page, [
+  // Three tests rather than one: each glass row menu costs seconds on a CI
+  // runner without a GPU, and together they outran the mobile time limit.
+  const seedThree = (page: import("@playwright/test").Page) =>
+    seedHistory(page, [
       { id: "seed-0", title: "Refund policy" },
       { id: "seed-1", title: "API rate limits" },
       { id: "seed-2", title: "Quarterly roadmap" },
     ]);
+
+  test("pin and unpin a chat from its sidebar menu; pins persist", async ({ page }) => {
+    await seedThree(page);
     await gotoReady(page, "/en/chat/seed-0");
     let history = await openRowMenu(page, "Quarterly roadmap");
     await page.getByRole("menuitem", { name: "Pin" }).click();
@@ -381,11 +385,24 @@ test.describe("chat shell", () => {
     history = await openSidebar(page);
     await expect(history.getByRole("link").first()).toHaveText("Quarterly roadmap");
 
+    history = await openRowMenu(page, "Quarterly roadmap");
+    await page.getByRole("menuitem", { name: "Unpin" }).click();
+    await expect(history.getByRole("heading", { name: "Pinned" })).toHaveCount(0);
+  });
+
+  test("copy a chat's link from its sidebar menu", async ({ page, context }) => {
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    await seedThree(page);
+    await gotoReady(page, "/en/chat/seed-0");
     await openRowMenu(page, "Quarterly roadmap");
     await page.getByRole("menuitem", { name: "Copy link" }).click();
     await expect(page.getByRole("status").filter({ hasText: "Link copied" })).toBeVisible();
     expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(/\/en\/chat\/seed-2$/);
+  });
 
+  test("export a chat as Markdown from its sidebar menu", async ({ page }) => {
+    await seedThree(page);
+    await gotoReady(page, "/en/chat/seed-0");
     await openRowMenu(page, "Quarterly roadmap");
     const download = page.waitForEvent("download");
     await page.getByRole("menuitem", { name: "Export as Markdown" }).click();
@@ -396,10 +413,6 @@ test.describe("chat shell", () => {
     expect(text).toContain("### You");
     expect(text).toContain("About **Quarterly roadmap**.");
     expect(text).toContain("1. [Example doc](https://example.com/doc)");
-
-    history = await openRowMenu(page, "Quarterly roadmap");
-    await page.getByRole("menuitem", { name: "Unpin" }).click();
-    await expect(history.getByRole("heading", { name: "Pinned" })).toHaveCount(0);
   });
 
   test("the open chat is scrolled into view in a long history", async ({ page }) => {
