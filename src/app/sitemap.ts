@@ -1,5 +1,6 @@
 import type { MetadataRoute } from "next";
 import { posts } from "@/content/blog";
+import { LEGAL_UPDATED } from "@/content/legal";
 import { projects, site } from "@/content/site";
 import { localeTags, locales } from "@/i18n/config";
 
@@ -13,6 +14,8 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { path: "/blog", lastModified: posts[0]?.date, changeFrequency: "weekly", priority: 0.8 },
     // Post dates are static strings, so they are fine to prerender.
     ...posts.map((p) => ({ path: `/blog/${p.slug}`, lastModified: p.date, changeFrequency: "monthly" as const, priority: 0.6 })),
+    { path: "/privacy", lastModified: LEGAL_UPDATED, changeFrequency: "monthly", priority: 0.2 },
+    { path: "/terms", lastModified: LEGAL_UPDATED, changeFrequency: "monthly", priority: 0.2 },
   ];
 
   return paths.flatMap(({ path, lastModified, changeFrequency, priority }) =>

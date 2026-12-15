@@ -134,7 +134,8 @@ export function AuthShell({ lang, dict, skip }: AuthShellProps) {
                 value={mode}
                 onValueChange={switchTo}
                 size="lg"
-                className="mb-8 w-full [&>*]:flex-1"
+                // The shell is always dark; the kit's inactive grey reads dim on it.
+                className="mb-8 w-full [&>*]:flex-1 [&_[role=radio][aria-checked=false]]:text-neutral-200 [&_[role=radio][aria-checked=false]:hover]:text-white"
                 options={[
                   { value: "sign-in", label: dict.tabs.signIn },
                   { value: "sign-up", label: dict.tabs.signUp },
