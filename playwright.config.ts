@@ -28,7 +28,16 @@ export default defineConfig({
   },
   projects: [
     { name: "desktop-chromium", use: { ...devices["Desktop Chrome"] } },
-    { name: "mobile-chromium", use: { ...devices["Pixel 7"] } },
+    {
+      name: "mobile-chromium",
+      use: {
+        ...devices["Pixel 7"],
+        // Pixel 7 is 2.625x: glass then rasterizes ~4x the pixels of desktop, all
+        // on the CPU on a GPU-less runner, which stalled mobile pages for minutes.
+        // Viewport, touch and user agent stay the phone's; only density drops.
+        ...(process.env.CI ? { deviceScaleFactor: 1 } : {}),
+      },
+    },
   ],
   webServer: remoteURL
     ? undefined
