@@ -91,9 +91,15 @@ export function Footer({ lang, dict, showContact = true }: FooterProps) {
         </div>
 
         <div className="mt-8 flex flex-col gap-4 border-t border-hairline pt-4 sm:flex-row sm:items-center sm:justify-between">
-          <p>
-            {formatNodes(dict.footer.rights, { year: <CopyrightYear />, name: site.name })}
-          </p>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+            <p>{formatNodes(dict.footer.rights, { year: <CopyrightYear />, name: site.name })}</p>
+            <a href={`/${lang}/privacy`} className="inline-block py-1.5 hover:text-ink hover:underline sm:py-0">
+              {dict.footer.privacy}
+            </a>
+            <a href={`/${lang}/terms`} className="inline-block py-1.5 hover:text-ink hover:underline sm:py-0">
+              {dict.footer.terms}
+            </a>
+          </div>
           <div className="flex flex-wrap items-center gap-4">
             <ThemeSwitch dict={dict.footer.theme} />
             <LocaleList current={lang} label={dict.footer.language} className="flex items-center gap-3" />

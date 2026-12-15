@@ -38,11 +38,11 @@ Severity: **High** blocks or seriously hinders a group of users. **Medium** fail
 | All pages | Console errors. | — | **OK.** Only the 404 document's own status and WebGL driver performance warnings (headless software GL). |
 | All pages | Reduced motion. | — | **OK.** CSS animations are cut to 0.01 ms, Motion uses `reducedMotion="user"`, the scroll story lays out statically, the auth lens stops following the pointer, back-to-top / topic jumps scroll instantly. |
 | Blog post, archive | Date and reading-time localization. | — | **OK.** `Intl.DateTimeFormat` with the locale tag (「2026年10月8日」, "Oct 8"), 「約6分で読めます」. |
-| Footer (JA) | "Copyright © … All rights reserved." stays English in Japanese. | Low | Open: wording is a content decision (both forms are common on Japanese sites). |
-| Sign-up | "I agree to the terms and privacy policy" has no link to either document. | Low | Open: there are no terms / privacy pages yet. |
-| Sign-in / sign-up | `aria-pressed` plus a changing `aria-label` on the show-password toggle (state announced twice). | Low | Open: harmless; pick one pattern when the auth form is next touched. |
-| Home | Hero lede and greeting run over the decorative striped disc and rings; contrast varies with the mesh. | Low | Open: text stays at 80 % white over a dark mesh; consider a soft text shadow if the art changes. |
-| Sign-in (phones) | Inactive glass tab label is dim over the dark card. | Low | Open: styled inside the vendored glass kit (`glass-tabs.tsx`), left as is. |
+| Footer (JA) | "Copyright © … All rights reserved." stays English in Japanese. | Low | **Fixed.** 「© {year} {name}　無断転載・複製を禁じます。」 in Japanese; Privacy and Terms links next to it. |
+| Sign-up | "I agree to the terms and privacy policy" has no link to either document. | Low | **Fixed.** New `/[lang]/privacy` and `/[lang]/terms` pages (EN/JA, in the sitemap); both words link there and open in a new tab, so the form keeps its input. |
+| Sign-in / sign-up | `aria-pressed` plus a changing `aria-label` on the show-password toggle (state announced twice). | Low | **Fixed.** One toggle-button pattern: a fixed name ("Show password") and `aria-pressed`. |
+| Home | Hero lede and greeting run over the decorative striped disc and rings; contrast varies with the mesh. | Low | **Fixed.** A soft dark text shadow under the greeting and lede. |
+| Sign-in (phones) | Inactive glass tab label is dim over the dark card. | Low | **Fixed.** Overridden from `AuthShell` (the shell is always dark): neutral-200, white on hover. The kit is untouched. |
 
 ## Verification
 

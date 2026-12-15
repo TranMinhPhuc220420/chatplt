@@ -213,3 +213,28 @@ test.describe("accessibility and layout", () => {
     expect(menuButton?.height ?? 0).toBeGreaterThanOrEqual(44);
   });
 });
+
+test.describe("legal pages", () => {
+  test("privacy and terms render in both languages and link to each other", async ({ page }) => {
+    await gotoReady(page, "/en/privacy");
+    await expect(page).toHaveTitle(/^Privacy policy — /);
+    await expect(page.getByRole("heading", { level: 1, name: "Privacy policy" })).toBeVisible();
+    await expect(page.locator("main time")).toHaveAttribute("datetime", /^\d{4}-\d{2}-\d{2}$/);
+    await page.getByRole("main").getByRole("link", { name: "Terms of use" }).click();
+    await expect(page).toHaveURL(/\/en\/terms$/);
+
+    await gotoReady(page, "/ja/terms");
+    await expect(page.getByRole("heading", { level: 1, name: "利用規約" })).toBeVisible();
+    await expect(page.getByRole("contentinfo")).toContainText("無断転載・複製を禁じます");
+  });
+
+  test("the footer links to both documents and the sitemap lists them", async ({ page, request }) => {
+    await gotoReady(page, "/en");
+    const footer = page.locator("footer");
+    await expect(footer.getByRole("link", { name: "Privacy" })).toHaveAttribute("href", "/en/privacy");
+    await expect(footer.getByRole("link", { name: "Terms" })).toHaveAttribute("href", "/en/terms");
+    const sitemap = await (await request.get("/sitemap.xml")).text();
+    expect(sitemap).toContain("/ja/privacy");
+    expect(sitemap).toContain("/en/terms");
+  });
+});

@@ -148,6 +148,8 @@ const en = {
     columns: { work: "Work", stack: "Stack", connect: "Connect" },
     whatIDo: "What I do",
     rights: "Copyright © {year} {name}. All rights reserved.",
+    privacy: "Privacy",
+    terms: "Terms",
     builtWith: "Built with Next.js, Tailwind CSS, Motion & Liquid Glass UI.",
     theme: { label: "Appearance", system: "Auto", light: "Light", dark: "Dark" },
     language: "Language",
@@ -353,14 +355,16 @@ const en = {
       password: "Password",
       newPassword: "Password",
       remember: "Keep me signed in",
-      terms: "I agree to the terms and privacy policy.",
+      terms: "I agree to the {terms} and {privacy}.",
+      termsLink: "terms",
+      privacyLink: "privacy policy",
+      opensInNewTab: "(opens in a new tab)",
       clear: "Clear {field}",
     },
     password: {
       show: "Show",
       hide: "Hide",
       showLabel: "Show password",
-      hideLabel: "Hide password",
       strength: "Password strength: {level}",
       levels: ["", "Weak", "Fair", "Good", "Strong"],
       rules: {
@@ -389,6 +393,105 @@ const en = {
       rate_limited: "Too many attempts. Please wait a few minutes and try again.",
       not_configured: "Accounts aren't set up on this site yet.",
       failed: "Something went wrong. Please try again.",
+    },
+  },
+  legal: {
+    lastUpdated: "Last updated {date}",
+    draftNote:
+      "Plain-language summary of how this site works today. It is not legal advice; review it before you rely on it.",
+    related: "See also",
+    privacy: {
+      title: "Privacy policy",
+      description: "What this site collects, where it goes and how to remove it.",
+      intro:
+        "This is a personal portfolio site. It collects as little as it can, uses no advertising or tracking cookies, and never sells data.",
+      sections: [
+        {
+          heading: "What is stored on your device",
+          items: [
+            "A locale cookie that remembers the language you picked.",
+            "Your theme choice (Auto, Light or Dark) in your browser's local storage.",
+            "Your chat history, pins and preferred model in local storage. It stays on this device; clearing your browser data removes it.",
+          ],
+        },
+        {
+          heading: "Accounts",
+          items: [
+            "Signing in sets one session cookie: httpOnly, signed, and used only to keep you signed in.",
+            "Your name, email and a salted, slow hash of your password are stored. The password itself is never stored or logged.",
+            "Demo builds keep accounts in memory only, so they disappear when the server restarts.",
+          ],
+        },
+        {
+          heading: "Chat messages",
+          items: [
+            "What you type, and any files you attach, are sent to this site's chat service to produce an answer.",
+            "When a language-model provider is connected, your message is sent to that provider to generate the reply and is handled under its own terms.",
+            "Please don't paste passwords, personal data about others or anything confidential into the chat.",
+          ],
+        },
+        {
+          heading: "Contact form",
+          items: [
+            "Your name, email and message are emailed to me through an email delivery service so I can reply. They are not added to any mailing list.",
+          ],
+        },
+        {
+          heading: "Hosting and logs",
+          items: [
+            "The site runs on a hosting provider that keeps short-lived technical logs (such as IP address and request path) for security and debugging.",
+            "Rate limits use your IP address for a few minutes and then forget it.",
+          ],
+        },
+        {
+          heading: "Your choices",
+          items: [
+            "You can clear your chats at any time by clearing this site's data in your browser.",
+            "To see or delete anything sent through the contact form or tied to an account, email {email}.",
+          ],
+        },
+      ],
+    },
+    terms: {
+      title: "Terms of use",
+      description: "The ground rules for using this site and its chat.",
+      intro: "By using this site, including the chat and accounts, you agree to these terms.",
+      sections: [
+        {
+          heading: "The chat",
+          items: [
+            "Answers are generated automatically and can be wrong or incomplete. Check the cited sources before you rely on them.",
+            "The chat is offered as a demo, without guarantees of availability, and may change or be limited at any time.",
+          ],
+        },
+        {
+          heading: "Fair use",
+          items: [
+            "Don't try to break, overload or scrape the site, or get around its rate limits.",
+            "Don't use the chat to produce anything unlawful, harmful or that infringes someone else's rights.",
+          ],
+        },
+        {
+          heading: "Accounts",
+          items: [
+            "Use a real email and keep your password to yourself. Accounts that misuse the site may be removed.",
+          ],
+        },
+        {
+          heading: "Content",
+          items: [
+            "Articles and case studies on this site belong to their author. You are welcome to quote them with a link back.",
+            "Anything you type into the chat remains yours.",
+          ],
+        },
+        {
+          heading: "Changes and contact",
+          items: [
+            "These terms may be updated; the date above shows the latest version.",
+            "Questions? Email {email}.",
+          ],
+        },
+      ],
     },
   },
   notFound: {

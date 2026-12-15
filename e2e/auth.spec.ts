@@ -189,3 +189,23 @@ test.describe("auth accessibility", () => {
     await expect(host).toHaveCSS("outline-style", "solid");
   });
 });
+
+test.describe("auth legal links and toggle", () => {
+  test("the terms checkbox links to both documents in a new tab", async ({ page }) => {
+    await gotoAuth(page, "/en/sign-up");
+    const terms = page.getByRole("link", { name: /^terms/ });
+    await expect(terms).toHaveAttribute("href", "/en/terms");
+    await expect(terms).toHaveAttribute("target", "_blank");
+    await expect(page.getByRole("link", { name: /^privacy policy/ })).toHaveAttribute("href", "/en/privacy");
+  });
+
+  test("the password toggle keeps one name and reports its state with aria-pressed", async ({ page }) => {
+    await gotoAuth(page, "/en/sign-in");
+    const toggle = page.getByRole("button", { name: "Show password" });
+    await expect(toggle).toHaveAttribute("aria-pressed", "false");
+    await toggle.focus();
+    await page.keyboard.press("Enter");
+    await expect(toggle).toHaveAttribute("aria-pressed", "true", SLOW);
+    await expect(password(page)).toHaveAttribute("type", "text");
+  });
+});

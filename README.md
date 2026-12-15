@@ -30,6 +30,7 @@ Glass draws with WebGL2 in every current browser. On first load, glass buttons a
 | Blog posts: metadata (slug, date, category, reading time, cover, title/summary per locale) | `src/content/blog.ts` |
 | Blog post bodies | `src/content/blog/<slug>.<lang>.mdx` |
 | Public URL (canonical, sitemap, OG) | `NEXT_PUBLIC_SITE_URL` |
+| Privacy policy and terms (plain-language starting point, not legal advice: review before launch); bump the date when either changes | `legal` in each dictionary, `src/content/legal.ts` |
 
 The projects, metrics, case studies and blog posts are **placeholders**. Replace them before publishing.
 

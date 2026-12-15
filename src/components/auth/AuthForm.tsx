@@ -7,7 +7,7 @@ import { GlassActionButton } from "@/components/liquid-glass/glass-action-button
 import { GlassInput } from "@/components/liquid-glass/glass-input";
 import type { Locale } from "@/i18n/config";
 import type { Dictionary } from "@/i18n/dictionaries/en";
-import { format } from "@/i18n/format";
+import { format, formatNodes } from "@/i18n/format";
 import { signIn, signUp } from "@/lib/actions/auth";
 import { initialAuthState, type AuthField, type AuthMode, type AuthState } from "@/lib/auth/schema";
 import { cn } from "@/lib/cn";
@@ -146,8 +146,9 @@ export function AuthForm({ mode, lang, dict, demo }: AuthFormProps) {
           <button
             type="button"
             onClick={() => setShowPassword((shown) => !shown)}
+            // A toggle button: a fixed name and aria-pressed, so the state is announced once.
             aria-pressed={showPassword}
-            aria-label={showPassword ? dict.password.hideLabel : dict.password.showLabel}
+            aria-label={dict.password.showLabel}
             // Negative margin: a 32px target without pushing the field down.
             className="-my-1.5 min-h-8 rounded-full px-3 text-fine font-semibold opacity-80 transition hover:bg-current/10 hover:opacity-100"
           >
@@ -159,7 +160,17 @@ export function AuthForm({ mode, lang, dict, demo }: AuthFormProps) {
       </TextField>
 
       {isSignUp ? (
-        <CheckField name="terms" label={dict.fields.terms} error={errorFor("terms")} />
+        <CheckField
+          name="terms"
+          error={errorFor("terms")}
+          label={formatNodes(dict.fields.terms, {
+            // New tab, so the half-filled form survives a look at the documents.
+            terms: <LegalLink href={`/${lang}/terms`} label={dict.fields.termsLink} newTab={dict.fields.opensInNewTab} />,
+            privacy: (
+              <LegalLink href={`/${lang}/privacy`} label={dict.fields.privacyLink} newTab={dict.fields.opensInNewTab} />
+            ),
+          })}
+        />
       ) : (
         <CheckField name="remember" label={dict.fields.remember} defaultChecked />
       )}
@@ -248,7 +259,7 @@ function CheckField({
   defaultChecked,
 }: {
   name: AuthField | "remember";
-  label: string;
+  label: ReactNode;
   error?: string;
   defaultChecked?: boolean;
 }) {
@@ -274,5 +285,20 @@ function CheckField({
         </p>
       )}
     </div>
+  );
+}
+
+function LegalLink({ href, label, newTab }: { href: string; label: string; newTab: string }) {
+  return (
+    <a
+      href={href}
+      target="_blank"
+      rel="noopener"
+      className="font-semibold underline underline-offset-2 hover:opacity-80"
+      onClick={(event) => event.stopPropagation()}
+    >
+      {label}
+      <span className="sr-only"> {newTab}</span>
+    </a>
   );
 }

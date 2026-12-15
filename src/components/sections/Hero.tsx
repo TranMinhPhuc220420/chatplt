@@ -23,7 +23,7 @@ export function Hero({ dict, description }: HeroProps) {
       <MeshBackdrop />
 
       <div className="relative mx-auto flex max-w-apple flex-col items-center px-6 pt-32 pb-24 text-center">
-        <p className="animate-fade-up mb-6 text-lede font-semibold text-white/80" style={delay(0.1)}>
+        <p className="animate-fade-up mb-6 text-lede font-semibold text-white/80 [text-shadow:0_1px_14px_rgb(0_0_0/0.5)]" style={delay(0.1)}>
           {format(dict.greeting, { name: site.name })}
         </p>
 
@@ -40,7 +40,7 @@ export function Hero({ dict, description }: HeroProps) {
           ))}
         </h1>
 
-        <p className="animate-rise-text mt-8 max-w-[640px] text-lede text-white/80">
+        <p className="animate-rise-text mt-8 max-w-[640px] text-lede text-white/80 [text-shadow:0_1px_14px_rgb(0_0_0/0.5)]">
           {description}
         </p>
 
