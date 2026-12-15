@@ -180,18 +180,21 @@ test.describe("accessibility and layout", () => {
     await gotoReady(page, "/en");
     const toggle = page.getByRole("button", { name: "Open menu" });
     const menu = page.locator("#mobile-menu");
+    // The label flips between Open/Close menu; aria-controls is stable.
+    const expanded = page.locator('[aria-controls="mobile-menu"]');
 
     await toggle.click();
     await menu.getByRole("link").first().focus();
     await page.keyboard.press("Escape");
-    // Closed means inert at once; the fade-out after it can outlast 5 s on CI.
-    await expect(menu).toHaveAttribute("inert", "");
+    // Closed is aria-expanded=false at once; the sheet's exit animation (then
+    // unmount) can outlast 5 s on CI, so don't wait for it to disappear.
+    await expect(expanded).toHaveAttribute("aria-expanded", "false");
     await expect(toggle).toBeFocused();
 
     await toggle.click();
-    await expect(menu).not.toHaveAttribute("inert");
+    await expect(menu).toBeVisible();
     await page.mouse.click(10, 600);
-    await expect(menu).toHaveAttribute("inert", "");
+    await expect(expanded).toHaveAttribute("aria-expanded", "false");
   });
 
   test("footer controls are comfortable tap targets on phones", async ({ page, isMobile }) => {
