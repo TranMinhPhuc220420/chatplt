@@ -35,13 +35,16 @@
   --color-night: #000000;
   --color-ink: #1d1d1f;
   --color-ink-secondary: #6e6e73;
-  --color-ink-tertiary: #86868b;
+  /* #86868b (Apple's) is only 3.6:1 on white: this one passes 4.5:1 for small text */
+  --color-ink-tertiary: #737378;
   --color-hairline: #d2d2d7;
   --color-accent: #0071e3;
   --color-accent-hover: #0077ed;
   --color-accent-on-dark: #2997ff;
   /* Accent for text on light backgrounds: #0071e3 is only 4.3:1 on #f5f5f7 */
   --color-accent-ink: #0066cc;
+  /* Keyboard focus ring: 4.5:1+ on white and on the dark hero (#2997ff is 2.8:1 on #f5f5f7) */
+  --color-focus: #0071e3;
   /* Form field background and error text */
   --color-field: #ffffff;
   --color-danger: #d70015;
@@ -119,6 +122,7 @@
     --color-accent-ink: #2997ff;
     --color-field: #1d1d1f;
     --color-danger: #ff6961;
+    --color-focus: #2997ff;
   }
 
   @media (prefers-color-scheme: dark) {
@@ -133,6 +137,7 @@
       --color-accent-ink: #2997ff;
       --color-field: #1d1d1f;
       --color-danger: #ff6961;
+      --color-focus: #2997ff;
     }
   }
 }
@@ -172,7 +177,7 @@
   }
 
   :focus-visible {
-    outline: 2px solid var(--color-accent-on-dark);
+    outline: 2px solid var(--color-focus);
     outline-offset: 3px;
     border-radius: 999px;
   }
@@ -283,6 +288,19 @@
 }
 
 /*
+ * Keyboard focus on glass controls. The kit's ring is a box-shadow, which the
+ * glass layer removes once it has drawn (`box-shadow: none !important` on
+ * ready hosts), so buttons, links and fields lost every focus cue. An outline
+ * survives it. Unlayered, so it beats the kit's `outline-none` utility.
+ * Fields: the host draws the ring when its own input has keyboard focus.
+ */
+[data-glass-host]:is(a, button, [role="button"]):focus-visible,
+[data-glass-host]:has(> input:focus-visible) {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 3px;
+}
+
+/*
  * Password meter: a slow highlight runs across the liquid, so the fill reads
  * as liquid rather than a flat bar. The pseudo-element is fine here: the meter
  * sits on the glass card, never behind glass.
@@ -335,6 +353,14 @@
 :lang(ja) .text-hero {
   font-size: clamp(1.625rem, 8.2vw, 4.5rem);
   line-height: 1.15;
+}
+
+/*
+ * Section and article headlines: full-width kana at the Latin size break long
+ * katakana words mid-word on phones (コールドスター/ト). Smaller, as on apple.com/jp.
+ */
+:lang(ja) .text-headline {
+  font-size: clamp(1.75rem, 6.4vw, 3.5rem);
 }
 
 /* Sign-in showcase: each Japanese line (~10 full-width chars) stays on one line. */

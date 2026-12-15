@@ -137,3 +137,75 @@ test.describe("mobile navigation", () => {
     await expect(toggle).toHaveAttribute("aria-expanded", "false");
   });
 });
+
+test.describe("accessibility and layout", () => {
+  test("no horizontal scroll at 320px wide", async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 640 });
+    for (const url of ["/en", "/ja", "/en/projects/booking-saas", "/ja/does-not-exist"]) {
+      await gotoReady(page, url);
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      );
+      expect(overflow, url).toBe(0);
+    }
+  });
+
+  test("404 has a real title and links somewhere useful", async ({ page }) => {
+    await gotoReady(page, "/ja/does-not-exist");
+    await expect(page).toHaveTitle(/ページが見つかりません/);
+    const suggestions = page.getByRole("navigation", { name: "こちらもどうぞ" });
+    await expect(suggestions.getByRole("link")).toHaveCount(4);
+    await suggestions.getByRole("link", { name: "ブログ" }).click();
+    await expect(page).toHaveURL(/\/ja\/blog$/);
+
+    await gotoReady(page, "/en/nope/deeper");
+    await expect(page).toHaveTitle(/Page not found/);
+    await expect(page.getByRole("link", { name: "Back to home" })).toHaveAttribute("href", "/en");
+  });
+
+  test("glass call-to-action links show a keyboard focus ring", async ({ page }) => {
+    await gotoReady(page, "/en");
+    const cta = page.getByRole("link", { name: "View my work" });
+    await expect(cta).toHaveAttribute("data-glass-ready", "");
+    // Keyboard modality, so :focus-visible applies to the programmatic focus.
+    await page.keyboard.press("Tab");
+    await cta.focus();
+    // The glass layer strips box-shadow (the kit's ring) once drawn: an outline must remain.
+    await expect(cta).toHaveCSS("outline-style", "solid");
+    await expect(cta).toHaveCSS("outline-width", "2px");
+  });
+
+  test("Escape returns focus to the menu button; a tap outside closes the menu", async ({ page, isMobile }) => {
+    test.skip(!isMobile, "mobile-only UI");
+    await gotoReady(page, "/en");
+    const toggle = page.getByRole("button", { name: "Open menu" });
+    const menu = page.locator("#mobile-menu");
+
+    await toggle.click();
+    await menu.getByRole("link").first().focus();
+    await page.keyboard.press("Escape");
+    await expect(menu).toBeHidden();
+    await expect(toggle).toBeFocused();
+
+    await toggle.click();
+    await expect(menu).toBeVisible();
+    await page.mouse.click(10, 600);
+    await expect(menu).toBeHidden();
+  });
+
+  test("footer controls are comfortable tap targets on phones", async ({ page, isMobile }) => {
+    test.skip(!isMobile, "mobile-only sizing");
+    await gotoReady(page, "/en");
+    const footer = page.locator("footer");
+    for (const target of [
+      footer.getByRole("button", { name: "Dark" }),
+      footer.getByRole("link", { name: "Projects" }),
+      footer.locator('a[hreflang="ja"]'),
+    ]) {
+      const box = await target.boundingBox();
+      expect(box?.height ?? 0).toBeGreaterThanOrEqual(24);
+    }
+    const menuButton = await page.getByRole("button", { name: "Open menu" }).boundingBox();
+    expect(menuButton?.height ?? 0).toBeGreaterThanOrEqual(44);
+  });
+});

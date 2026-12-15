@@ -62,7 +62,7 @@ export function LocaleList({
               {localeNames[locale]}
             </span>
           ) : (
-            <LocaleLink locale={locale} className="hover:text-ink hover:underline" />
+            <LocaleLink locale={locale} className="inline-block py-1.5 hover:text-ink hover:underline" />
           )}
         </li>
       ))}

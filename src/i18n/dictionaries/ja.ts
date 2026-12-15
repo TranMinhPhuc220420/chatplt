@@ -151,6 +151,7 @@ const ja: Dictionary = {
     language: "言語",
   },
   caseStudy: {
+    eyebrow: "ケーススタディ",
     back: "実績一覧",
     role: "担当",
     year: "年",
@@ -220,7 +221,7 @@ const ja: Dictionary = {
     more: "あわせて読みたい",
     viewAll: "すべての記事を見る",
     backToTop: "ページの先頭へ",
-    cta: "似たようなことに取り組んでいますか？",
+    cta: "似たような課題をお持ちですか？",
     ctaBody: "Google Cloud 上での Python、Next.js、AI 機能の開発をお手伝いします。",
     ctaButton: "相談する",
     categories: {
@@ -392,6 +393,8 @@ const ja: Dictionary = {
     title: "このページは、ガラスの向こうに消えました。",
     body: "お探しのページは存在しないか、移動した可能性があります。",
     home: "ホームへ戻る",
+    metaTitle: "ページが見つかりません",
+    suggestions: "こちらもどうぞ",
   },
 };
 

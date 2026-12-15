@@ -41,7 +41,8 @@ function Tags({ tags, max, className }: { tags: string[]; max: number; className
           {tag}
         </li>
       ))}
-      {rest > 0 && <li className="px-1 py-1 text-fine opacity-60">+{rest}</li>}
+      {/* Inherits the list colour: a lower opacity fell below 4.5:1 on white. */}
+      {rest > 0 && <li className="px-1 py-1 text-fine">+{rest}</li>}
     </ul>
   );
 }

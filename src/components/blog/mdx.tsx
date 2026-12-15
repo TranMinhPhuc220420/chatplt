@@ -1,4 +1,7 @@
+import { lang as rootLang } from "next/root-params";
 import { isValidElement, type ReactNode } from "react";
+import { defaultLocale, hasLocale } from "@/i18n/config";
+import { getDictionary } from "@/i18n/dictionaries";
 import { cn } from "@/lib/cn";
 
 /** Plain text of a React tree (for heading ids). */
@@ -19,18 +22,24 @@ export function slugify(node: ReactNode): string {
     .replace(/\s+/g, "-");
 }
 
-/** Section heading with an id and a hover anchor, so sections can be linked and listed in the TOC. */
-export function AnchoredHeading({ level, children, className }: { level: 2 | 3; children?: ReactNode; className?: string }) {
+/** Section heading with an id and an anchor link, so sections can be linked and listed in the TOC. */
+export async function AnchoredHeading({ level, children, className }: { level: 2 | 3; children?: ReactNode; className?: string }) {
   const id = slugify(children);
   const Tag = `h${level}` as const;
+  // MDX components get no params: the locale comes from the root param.
+  const value = await rootLang();
+  const dict = await getDictionary(value && hasLocale(value) ? value : defaultLocale);
   return (
     <Tag id={id} className={cn("group relative scroll-mt-28", className)}>
       {children}
+      {/*
+        Reachable by keyboard and shown on focus; faintly visible on touch
+        screens, which have no hover.
+      */}
       <a
         href={`#${id}`}
-        aria-hidden
-        tabIndex={-1}
-        className="ml-2 font-normal text-ink-tertiary no-underline opacity-0 transition-opacity group-hover:opacity-100 hover:text-accent-ink"
+        aria-label={dict.blog.anchor}
+        className="ml-2 rounded-md font-normal text-ink-tertiary no-underline opacity-0 transition-opacity group-hover:opacity-100 hover:text-accent-ink focus-visible:opacity-100 [@media(hover:none)]:opacity-60"
       >
         #
       </a>

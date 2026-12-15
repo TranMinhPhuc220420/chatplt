@@ -174,3 +174,18 @@ test.describe("auth", () => {
     expect(await res.json()).toMatchObject({ user: null });
   });
 });
+
+test.describe("auth accessibility", () => {
+  test("content sits in landmarks and fields show a focus ring", async ({ page }) => {
+    await gotoAuth(page, "/en/sign-in");
+    await expect(page.getByRole("banner").getByRole("link", { name: "Back to site" })).toBeVisible();
+    await expect(page.getByRole("main")).toBeVisible();
+
+    const email = field(page, "Email");
+    await page.keyboard.press("Tab");
+    await email.focus();
+    // The glass host draws the ring for its input (the kit's box-shadow ring is stripped).
+    const host = page.locator("[data-glass-host]:has(> input[type='email'])");
+    await expect(host).toHaveCSS("outline-style", "solid");
+  });
+});
