@@ -22,7 +22,8 @@ export function ThemeSwitch({ dict }: { dict: Dictionary["footer"]["theme"] }) {
             aria-pressed={active}
             onClick={() => setPreference(option)}
             className={cn(
-              "rounded-full px-3 py-1 transition-colors duration-200",
+              // 32px tall: a comfortable target on touch screens.
+              "min-h-8 rounded-full px-3.5 transition-colors duration-200",
               active ? "bg-field font-medium text-ink shadow-sm" : "text-ink/80 hover:text-ink",
             )}
           >

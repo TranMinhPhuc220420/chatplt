@@ -151,6 +151,7 @@ const ja: Dictionary = {
     language: "言語",
   },
   caseStudy: {
+    eyebrow: "ケーススタディ",
     back: "実績一覧",
     role: "担当",
     year: "年",
@@ -220,7 +221,7 @@ const ja: Dictionary = {
     more: "あわせて読みたい",
     viewAll: "すべての記事を見る",
     backToTop: "ページの先頭へ",
-    cta: "似たようなことに取り組んでいますか？",
+    cta: "似たような課題をお持ちですか？",
     ctaBody: "Google Cloud 上での Python、Next.js、AI 機能の開発をお手伝いします。",
     ctaButton: "相談する",
     categories: {
@@ -281,6 +282,37 @@ const ja: Dictionary = {
     signedInAs: "{email} でログイン中",
     you: "あなた",
     assistant: "アシスタント",
+    citeSource: "参照元 {n}：{title}",
+    edit: "メッセージを編集",
+    editMessage: "メッセージを編集",
+    saveEdit: "保存して送信",
+    shell: {
+      pinned: "ピン留め",
+      pin: "ピン留め",
+      unpin: "ピン留めを外す",
+      copyLink: "リンクをコピー",
+      linkCopied: "リンクをコピーしました。この端末でこのチャットを開けます。",
+      copyFailed: "リンクをコピーできませんでした。",
+      exportMarkdown: "Markdown で書き出す",
+      exported: "{name} をダウンロードしました",
+      chatOptions: "チャットのオプション",
+      shortcuts: "キーボードショートカット",
+      shortcutsBody: "キーボードだけでチャットを操作できます。",
+      shortcutList: {
+        newChat: "新しいチャット",
+        search: "チャットを検索",
+        focusComposer: "入力欄にフォーカス",
+        stop: "生成を停止",
+        send: "メッセージを送信",
+        newline: "改行",
+        shortcuts: "キーボードショートカットを表示",
+      },
+      close: "閉じる",
+      dropTitle: "ドロップしてファイルを添付",
+      dropHint: "PDF・TXT・MD・DOCX、5 MB までのファイルを 5 個まで添付できます。",
+      exportAttachment: "添付ファイル: {name}",
+      exportedAt: "{date} に書き出し",
+    },
   },
   auth: {
     meta: {
@@ -361,6 +393,8 @@ const ja: Dictionary = {
     title: "このページは、ガラスの向こうに消えました。",
     body: "お探しのページは存在しないか、移動した可能性があります。",
     home: "ホームへ戻る",
+    metaTitle: "ページが見つかりません",
+    suggestions: "こちらもどうぞ",
   },
 };
 

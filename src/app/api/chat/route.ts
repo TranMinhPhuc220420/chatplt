@@ -127,7 +127,8 @@ export async function POST(req: Request) {
       }
 
       writer.write({ type: "data-retrieval", id: "retrieval", data: { status: "searching", query: question } });
-      await sleep(700, signal);
+      // "/slow" keeps retrieval pending, so tests can stop mid-stream deterministically.
+      await sleep(question.includes("/slow") ? 15_000 : 700, signal);
       for (const doc of knowledgeBase) writer.write({ type: "source-document", ...doc });
       writer.write({
         type: "data-retrieval",

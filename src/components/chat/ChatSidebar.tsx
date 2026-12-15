@@ -1,6 +1,6 @@
 "use client";
 
-import { useDeferredValue, useMemo, useState } from "react";
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { localizedPath, rememberLocale } from "@/components/i18n/LocaleSwitch";
 import { GlassButton } from "@/components/liquid-glass/glass-button";
 import {
@@ -15,27 +15,35 @@ import {
   GlassDropdownMenu,
   GlassDropdownMenuContent,
   GlassDropdownMenuItem,
+  GlassDropdownMenuSeparator,
   GlassDropdownMenuTrigger,
 } from "@/components/liquid-glass/glass-dropdown-menu";
 import { localeNames, locales, type Locale } from "@/i18n/config";
 import type { Dictionary } from "@/i18n/dictionaries/en";
 import { format } from "@/i18n/format";
 import { cn } from "@/lib/cn";
-import type { Conversation } from "@/lib/chat/types";
+import type { StoredConversation as Conversation } from "@/lib/chat/store";
 import { GlassIconButton } from "./GlassIconButton";
 import { ArrowLeftIcon, CloseIcon, MoreIcon, NewChatIcon, PencilIcon, SearchIcon, SidebarIcon, TrashIcon } from "./icons";
+import { DownloadIcon, LinkIcon, PinIcon, UnpinIcon } from "./shell-icons";
+import { shortcutHint, useIsApple } from "./ShortcutsDialog";
 
 type ChatDict = Dictionary["chat"];
-type GroupKey = keyof ChatDict["groups"];
+type GroupKey = keyof ChatDict["groups"] | "pinned";
 
 const DAY_MS = 86_400_000;
 
+/** The id of the sidebar's search field, focused by Ctrl/⌘+K (see ChatApp). */
+export const CHAT_SEARCH_ID = "chat-search";
+
+/** Pinned chats first, then the rest by date. */
 function groupByDate(list: Conversation[]): [GroupKey, Conversation[]][] {
   const startOfToday = new Date().setHours(0, 0, 0, 0);
-  const groups: Record<GroupKey, Conversation[]> = { today: [], yesterday: [], week: [], older: [] };
+  const groups: Record<GroupKey, Conversation[]> = { pinned: [], today: [], yesterday: [], week: [], older: [] };
   for (const c of list) {
-    const key: GroupKey =
-      c.updatedAt >= startOfToday
+    const key: GroupKey = c.pinned
+      ? "pinned"
+      : c.updatedAt >= startOfToday
         ? "today"
         : c.updatedAt >= startOfToday - DAY_MS
           ? "yesterday"
@@ -54,11 +62,25 @@ interface ItemProps {
   dict: ChatDict;
   onOpen: () => void;
   onRename: (title: string) => void;
+  onTogglePin: () => void;
+  onCopyLink: () => void;
+  onExport: () => void;
   /** Ask to delete: the sidebar confirms in a dialog. */
   onDelete: () => void;
 }
 
-function ConversationItem({ conversation, href, active, dict, onOpen, onRename, onDelete }: ItemProps) {
+function ConversationItem({
+  conversation,
+  href,
+  active,
+  dict,
+  onOpen,
+  onRename,
+  onTogglePin,
+  onCopyLink,
+  onExport,
+  onDelete,
+}: ItemProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [editing, setEditing] = useState(false);
 
@@ -119,12 +141,25 @@ function ConversationItem({ conversation, href, active, dict, onOpen, onRename, 
         >
           <MoreIcon />
         </GlassDropdownMenuTrigger>
-        <GlassDropdownMenuContent align="end" className="w-44">
+        <GlassDropdownMenuContent align="end" className="w-56">
+          <GlassDropdownMenuItem onSelect={onTogglePin}>
+            {conversation.pinned ? <UnpinIcon /> : <PinIcon />}
+            {conversation.pinned ? dict.shell.unpin : dict.shell.pin}
+          </GlassDropdownMenuItem>
           {/* Rename swaps the row for an input that takes focus itself. */}
           <GlassDropdownMenuItem onSelect={() => setEditing(true)}>
             <PencilIcon />
             {dict.rename}
           </GlassDropdownMenuItem>
+          <GlassDropdownMenuItem onSelect={onCopyLink}>
+            <LinkIcon />
+            {dict.shell.copyLink}
+          </GlassDropdownMenuItem>
+          <GlassDropdownMenuItem onSelect={onExport}>
+            <DownloadIcon />
+            {dict.shell.exportMarkdown}
+          </GlassDropdownMenuItem>
+          <GlassDropdownMenuSeparator />
           <GlassDropdownMenuItem destructive onSelect={onDelete}>
             <TrashIcon />
             {dict.delete}
@@ -142,9 +177,14 @@ interface ChatSidebarProps {
   pathname: string | null;
   list: Conversation[] | null;
   activeId: string | null;
+  /** Whether the sidebar is on screen (open drawer, or expanded on desktop). */
+  visible: boolean;
   onNewChat: () => void;
   onOpen: (id: string) => void;
   onRename: (id: string, title: string) => void;
+  onTogglePin: (conversation: Conversation) => void;
+  onCopyLink: (id: string) => void;
+  onExport: (conversation: Conversation) => void;
   onDelete: (id: string) => void;
   onClose: () => void;
 }
@@ -156,15 +196,20 @@ export function ChatSidebar({
   pathname,
   list,
   activeId,
+  visible,
   onNewChat,
   onOpen,
   onRename,
+  onTogglePin,
+  onCopyLink,
+  onExport,
   onDelete,
   onClose,
 }: ChatSidebarProps) {
   // The conversation waiting for a delete confirmation, if any.
   const [pending, setPending] = useState<Conversation | null>(null);
   const [query, setQuery] = useState("");
+  const searchShortcut = shortcutHint(["mod", "K"], useIsApple());
   const deferredQuery = useDeferredValue(query.trim().toLocaleLowerCase());
 
   const groups = useMemo(() => {
@@ -172,6 +217,16 @@ export function ChatSidebar({
     const matches = deferredQuery ? list.filter((c) => c.title.toLocaleLowerCase().includes(deferredQuery)) : list;
     return groupByDate(matches);
   }, [list, deferredQuery]);
+
+  // Keep the open chat in view: after switching, after a reload deep in the list,
+  // when the sidebar opens, and when the chat moves (a new message, a pin).
+  const navRef = useRef<HTMLElement>(null);
+  const activeIndex = list && activeId ? list.findIndex((c) => c.id === activeId) : -1;
+  const activePinned = activeIndex >= 0 && Boolean(list?.[activeIndex]?.pinned);
+  useEffect(() => {
+    if (!visible || activeIndex < 0) return;
+    navRef.current?.querySelector('[aria-current="page"]')?.scrollIntoView({ block: "nearest" });
+  }, [activeId, visible, activeIndex, activePinned]);
 
   return (
     // 272px everywhere (ChatApp collapses it by that width); narrower phones get 85vw.
@@ -199,13 +254,24 @@ export function ChatSidebar({
               <SearchIcon />
             </span>
             <input
+              id={CHAT_SEARCH_ID}
               type="search"
+              aria-keyshortcuts={searchShortcut.aria}
               value={query}
               onChange={(e) => setQuery(e.currentTarget.value)}
               onKeyDown={(e) => e.key === "Escape" && query && (e.stopPropagation(), setQuery(""))}
               placeholder={dict.search}
               className="h-9 w-full min-w-0 rounded-lg border border-hairline/70 bg-field pr-8 pl-9 text-[14px] text-ink outline-none placeholder:text-ink-tertiary focus:border-accent [&::-webkit-search-cancel-button]:hidden"
             />
+            {/* Desktop hint for the shortcut, while the field is empty. */}
+            {!query && (
+              <kbd
+                aria-hidden
+                className="pointer-events-none absolute right-2 rounded-md border border-hairline/70 px-1.5 font-sans text-[11px] leading-5 text-ink-tertiary max-md:hidden"
+              >
+                {searchShortcut.label}
+              </kbd>
+            )}
             {query && (
               <button
                 type="button"
@@ -226,6 +292,7 @@ export function ChatSidebar({
         overflow-x as auto too, and that bleed turned into a horizontal scrollbar.
       */}
       <nav
+        ref={navRef}
         aria-label={dict.history}
         className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain px-3 pt-2 pb-4"
       >
@@ -236,11 +303,12 @@ export function ChatSidebar({
         {groups?.map(([group, items]) => (
           <section key={group} className="mb-3">
             <h2 className="sticky top-0 z-10 -mx-3 bg-canvas-alt px-6 pt-3 pb-1.5 text-[12px] font-semibold text-ink-secondary">
-              {dict.groups[group]}
+              {group === "pinned" ? dict.shell.pinned : dict.groups[group]}
             </h2>
             <ul className="flex flex-col gap-0.5">
               {items.map((c) => (
-                <li key={c.id} className="min-w-0">
+                // Scroll margin: the sticky group heading must not cover the row scrolled to.
+                <li key={c.id} className="min-w-0 scroll-mt-10 scroll-mb-2">
                   <ConversationItem
                     conversation={c}
                     href={`/${lang}/chat/${c.id}`}
@@ -248,6 +316,9 @@ export function ChatSidebar({
                     dict={dict}
                     onOpen={() => onOpen(c.id)}
                     onRename={(title) => onRename(c.id, title)}
+                    onTogglePin={() => onTogglePin(c)}
+                    onCopyLink={() => onCopyLink(c.id)}
+                    onExport={() => onExport(c)}
                     onDelete={() => setPending(c)}
                   />
                 </li>

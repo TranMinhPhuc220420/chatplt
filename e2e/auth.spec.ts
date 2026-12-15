@@ -99,7 +99,11 @@ test.describe("auth", () => {
     await expect(meter).toHaveAttribute("aria-valuenow", "1", SLOW);
     await password(page).fill("Glass-2026!");
     await expect(meter).toHaveAttribute("aria-valuenow", "4", SLOW);
-    await page.getByRole("button", { name: "Show password" }).click();
+    // Keyboard, not click: on a CI runner the software-rendered glass can starve
+    // requestAnimationFrame, so Playwright's "stable" check never settles.
+    const toggle = page.getByRole("button", { name: "Show password" });
+    await toggle.focus();
+    await page.keyboard.press("Enter");
     await expect(password(page)).toHaveAttribute("type", "text", SLOW);
   });
 
@@ -168,5 +172,20 @@ test.describe("auth", () => {
     const res = await request.get("/api/auth/session");
     expect(res.headers()["cache-control"]).toContain("no-store");
     expect(await res.json()).toMatchObject({ user: null });
+  });
+});
+
+test.describe("auth accessibility", () => {
+  test("content sits in landmarks and fields show a focus ring", async ({ page }) => {
+    await gotoAuth(page, "/en/sign-in");
+    await expect(page.getByRole("banner").getByRole("link", { name: "Back to site" })).toBeVisible();
+    await expect(page.getByRole("main")).toBeVisible();
+
+    const email = field(page, "Email");
+    await page.keyboard.press("Tab");
+    await email.focus();
+    // The glass host draws the ring for its input (the kit's box-shadow ring is stripped).
+    const host = page.locator("[data-glass-host]:has(> input[type='email'])");
+    await expect(host).toHaveCSS("outline-style", "solid");
   });
 });

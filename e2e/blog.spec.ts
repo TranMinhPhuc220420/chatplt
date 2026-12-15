@@ -93,3 +93,26 @@ test.describe("blog", () => {
     await expect(page).toHaveURL(/\/en\/blog$/);
   });
 });
+
+test.describe("blog accessibility", () => {
+  test("section anchors are keyboard reachable and localized", async ({ page }) => {
+    await gotoReady(page, "/ja/blog/cloud-run-cold-starts");
+    const anchors = page.locator("article h2 > a[href^='#']");
+    await expect(anchors.first()).toHaveAttribute("aria-label", "このセクションへのリンク");
+    await expect(anchors.first()).not.toHaveAttribute("tabindex", "-1");
+    await anchors.first().focus();
+    await expect(anchors.first()).toBeFocused();
+    await expect(anchors.first()).toHaveCSS("opacity", /^(1|0\.6)$/);
+  });
+
+  test("small grey text on cards meets 4.5:1", async ({ page }) => {
+    await page.emulateMedia({ colorScheme: "light" });
+    await gotoReady(page, "/en/blog");
+    // Reading time in the grid uses the tertiary ink.
+    const color = await page
+      .locator("#main a[href$='/blog/mentoring-interns'] span.text-ink-tertiary")
+      .first()
+      .evaluate((el) => getComputedStyle(el).color);
+    expect(color).toBe("rgb(115, 115, 120)");
+  });
+});

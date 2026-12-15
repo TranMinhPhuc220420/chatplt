@@ -69,14 +69,15 @@ export function Footer({ lang, dict, showContact = true }: FooterProps) {
           {columns.map((col) => (
             <div key={col.title}>
               <h3 className="mb-2 font-semibold text-ink">{col.title}</h3>
-              <ul className="flex flex-col gap-2">
+              {/* Phones: taller links (a ~30px target each) instead of a gap between them. */}
+              <ul className="flex flex-col gap-0.5 sm:gap-2">
                 {col.links.map((link) => {
                   const external = link.href.startsWith("http");
                   return (
                     <li key={link.label}>
                       <a
                         href={link.href}
-                        className="hover:text-ink hover:underline"
+                        className="inline-block py-1.5 hover:text-ink hover:underline sm:py-0"
                         {...(external && { target: "_blank", rel: "noopener noreferrer" })}
                       >
                         {link.label}
@@ -95,7 +96,7 @@ export function Footer({ lang, dict, showContact = true }: FooterProps) {
           </p>
           <div className="flex flex-wrap items-center gap-4">
             <ThemeSwitch dict={dict.footer.theme} />
-            <LocaleList current={lang} label={dict.footer.language} className="flex gap-3" />
+            <LocaleList current={lang} label={dict.footer.language} className="flex items-center gap-3" />
           </div>
         </div>
         <p className="mt-4">{dict.footer.builtWith}</p>

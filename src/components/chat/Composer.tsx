@@ -1,7 +1,15 @@
 "use client";
 
 import type { FileUIPart } from "ai";
-import { useEffect, useImperativeHandle, useRef, useState, type KeyboardEvent, type Ref } from "react";
+import {
+  useEffect,
+  useImperativeHandle,
+  useRef,
+  useState,
+  type ClipboardEvent,
+  type KeyboardEvent,
+  type Ref,
+} from "react";
 import type { Dictionary } from "@/i18n/dictionaries/en";
 import { format } from "@/i18n/format";
 import { GlassIconButton } from "./GlassIconButton";
@@ -20,6 +28,20 @@ const TYPES_BY_EXT: Record<string, string> = {
 };
 const ACCEPT = Object.keys(TYPES_BY_EXT).map((ext) => `.${ext}`).join(",");
 const MAX_TEXTAREA_PX = 200;
+
+/**
+ * Files dropped anywhere on the chat area arrive as this DOM event (ChatApp owns
+ * the drop zone, the composer owns validation). `detail` is a `File[]`.
+ */
+export const ATTACH_FILES_EVENT = "chat:attach-files";
+
+/** Esc stops generating, except where Esc already means something (a dialog, a menu, another field). */
+function escapeBelongsElsewhere(target: EventTarget | null, composer: HTMLElement | null): boolean {
+  if (document.querySelector("[data-chat-drawer-open]")) return true;
+  if (!(target instanceof Element)) return false;
+  if (target.closest('[role="dialog"],[role="alertdialog"],[role="menu"],[role="listbox"]')) return true;
+  return target !== composer && target.matches("input, textarea, select, [contenteditable='true']");
+}
 
 function readAsDataUrl(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -49,6 +71,11 @@ export function Composer({ dict, busy, onSubmit, onStop, ref }: ComposerProps) {
   const [notice, setNotice] = useState<string | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  // Read by the async validation and the document listeners, which outlive a render.
+  const filesRef = useRef(files);
+  useEffect(() => {
+    filesRef.current = files;
+  }, [files]);
 
   useImperativeHandle(ref, () => ({
     focus: () => textareaRef.current?.focus(),
@@ -85,14 +112,14 @@ export function Composer({ dict, busy, onSubmit, onStop, ref }: ComposerProps) {
     }
   };
 
-  const addFiles = async (list: FileList | null) => {
-    if (!list) return;
+  const addFiles = async (list: ArrayLike<File> | null) => {
+    if (!list || list.length === 0) return;
     const accepted: FileUIPart[] = [];
     const rejected: string[] = [];
     for (const file of Array.from(list)) {
       const ext = file.name.split(".").pop()?.toLowerCase() ?? "";
       const mediaType = TYPES_BY_EXT[ext];
-      if (!mediaType || file.size > MAX_FILE_BYTES || files.length + accepted.length >= MAX_FILES) {
+      if (!mediaType || file.size > MAX_FILE_BYTES || filesRef.current.length + accepted.length >= MAX_FILES) {
         rejected.push(file.name);
         continue;
       }
@@ -102,11 +129,48 @@ export function Composer({ dict, busy, onSubmit, onStop, ref }: ComposerProps) {
         rejected.push(file.name);
       }
     }
-    setFiles((prev) => [...prev, ...accepted]);
+    filesRef.current = [...filesRef.current, ...accepted];
+    setFiles(filesRef.current);
     setNotice(rejected.length ? format(dict.fileRejected, { name: rejected.join(", ") }) : null);
     if (fileInputRef.current) fileInputRef.current.value = "";
     textareaRef.current?.focus();
   };
+
+  // Files dropped on the chat area (see ChatApp).
+  const addFilesRef = useRef(addFiles);
+  useEffect(() => {
+    addFilesRef.current = addFiles;
+  });
+  useEffect(() => {
+    const onAttach = (e: Event) => void addFilesRef.current((e as CustomEvent<File[]>).detail);
+    document.addEventListener(ATTACH_FILES_EVENT, onAttach);
+    return () => document.removeEventListener(ATTACH_FILES_EVENT, onAttach);
+  }, []);
+
+  // Pasted files (copied in a file manager, or a screenshot) attach like picked ones.
+  const onPaste = (e: ClipboardEvent<HTMLTextAreaElement>) => {
+    const pasted = Array.from(e.clipboardData.files);
+    if (pasted.length === 0) return;
+    e.preventDefault();
+    void addFiles(pasted);
+  };
+
+  // Esc stops a streaming answer from anywhere on the page.
+  const stopRef = useRef(onStop);
+  useEffect(() => {
+    stopRef.current = onStop;
+  }, [onStop]);
+  useEffect(() => {
+    if (!busy) return;
+    const onKey = (e: globalThis.KeyboardEvent) => {
+      if (e.key !== "Escape" || e.defaultPrevented || e.isComposing) return;
+      if (escapeBelongsElsewhere(e.target, textareaRef.current)) return;
+      e.preventDefault();
+      stopRef.current();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [busy]);
 
   return (
     <form
@@ -140,6 +204,8 @@ export function Composer({ dict, busy, onSubmit, onStop, ref }: ComposerProps) {
         value={text}
         onChange={(e) => setText(e.target.value)}
         onKeyDown={onKeyDown}
+        onPaste={onPaste}
+        data-chat-composer=""
         rows={1}
         placeholder={dict.placeholder}
         aria-label={dict.placeholder}

@@ -9,16 +9,19 @@ type GlassIconButtonProps = Omit<GlassButtonProps, "children" | "size" | "icon">
   label: string;
   /** Row height: md 40px, lg 48px (a row with a GlassSelect is 48px). */
   size?: "md" | "lg";
+  /** A keyboard shortcut: shown in the tooltip, announced via aria-keyshortcuts. */
+  shortcut?: { label: string; aria: string };
   children: ReactNode;
 };
 
 /** Icon-only Liquid Glass button: square, labelled, the kit sizes the icon. */
-export function GlassIconButton({ label, size = "md", className, children, ...rest }: GlassIconButtonProps) {
+export function GlassIconButton({ label, size = "md", shortcut, className, children, ...rest }: GlassIconButtonProps) {
   return (
     <GlassButton
       size={size}
       aria-label={label}
-      title={label}
+      aria-keyshortcuts={shortcut?.aria}
+      title={shortcut ? `${label} (${shortcut.label})` : label}
       className={cn(size === "lg" ? "w-12" : "w-10", "!px-0", className)}
       {...rest}
     >

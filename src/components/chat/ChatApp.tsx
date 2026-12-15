@@ -1,22 +1,34 @@
 "use client";
 
 import { generateId } from "ai";
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type DragEvent } from "react";
 import { GlassButton } from "@/components/liquid-glass/glass-button";
+import {
+  GlassDropdownMenu,
+  GlassDropdownMenuContent,
+  GlassDropdownMenuItem,
+  GlassDropdownMenuSeparator,
+  GlassDropdownMenuTrigger,
+} from "@/components/liquid-glass/glass-dropdown-menu";
 import { GlassSelect } from "@/components/liquid-glass/glass-select";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import type { Locale } from "@/i18n/config";
 import type { Dictionary } from "@/i18n/dictionaries/en";
+import { format } from "@/i18n/format";
 import { cn } from "@/lib/cn";
 import { chatModels, isChatModel, type ChatModelId } from "@/lib/chat/models";
 import { navigate, useClientPathname } from "@/lib/chat/location";
-import { conversations, useConversations } from "@/lib/chat/store";
+import { conversations, useConversations, type StoredConversation } from "@/lib/chat/store";
 import { useChatModel } from "@/lib/chat/useChatModel";
 import { AccountMenu } from "./AccountMenu";
-import { ChatSidebar } from "./ChatSidebar";
+import { CHAT_SEARCH_ID, ChatSidebar } from "./ChatSidebar";
 import { ChatThread } from "./ChatThread";
+import { ATTACH_FILES_EVENT } from "./Composer";
+import { chatUrl, downloadConversation } from "./ExportMarkdown";
 import { GlassIconButton } from "./GlassIconButton";
-import { NewChatIcon, SidebarIcon } from "./icons";
+import { MoreIcon, NewChatIcon, SidebarIcon } from "./icons";
+import { DownloadIcon, KeyboardIcon, LinkIcon, PinIcon, UnpinIcon, UploadIcon } from "./shell-icons";
+import { ShortcutsDialog, shortcutHint, shortcutLabel, useIsApple } from "./ShortcutsDialog";
 
 type ChatDict = Dictionary["chat"];
 
@@ -58,6 +70,17 @@ const sidebarPref = {
     sidebarListeners.forEach((l) => l());
   },
 };
+
+/** Where Esc, "/" and friends already mean something else. */
+const OVERLAY_SELECTOR = '[role="dialog"],[role="alertdialog"],[role="menu"],[role="listbox"]';
+
+function isEditable(target: EventTarget | null): boolean {
+  return target instanceof HTMLElement && (target.isContentEditable || target.matches("input, textarea, select"));
+}
+
+function hasFiles(e: DragEvent): boolean {
+  return Array.from(e.dataTransfer.types).includes("Files");
+}
 
 const modelOptions = chatModels.map((m) => ({ value: m.id, label: m.label }));
 
@@ -124,18 +147,17 @@ export function ChatApp({ lang, dict, languageLabel }: ChatAppProps) {
     document.title = current ? `${current.title} — ${dict.title}` : dict.title;
   }, [current, dict.title]);
 
-  // ⌘/Ctrl + Shift + O starts a new chat, as in most chat apps.
-  const newChatRef = useRef<() => void>(() => {});
+  const apple = useIsApple();
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
+
+  // A short confirmation ("Link copied"), announced politely and shown as a pill.
+  const [notice, setNotice] = useState<{ text: string; key: number } | null>(null);
+  const notify = (text: string) => setNotice({ text, key: Date.now() });
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.shiftKey && e.key.toLowerCase() === "o") {
-        e.preventDefault();
-        newChatRef.current();
-      }
-    };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, []);
+    if (!notice) return;
+    const timer = setTimeout(() => setNotice(null), 2600);
+    return () => clearTimeout(timer);
+  }, [notice]);
 
   const newChat = () => {
     setDraftId(generateId());
@@ -143,9 +165,112 @@ export function ChatApp({ lang, dict, languageLabel }: ChatAppProps) {
     setMobileOpen(false);
   };
 
+  /** Ctrl/⌘+K: open the sidebar if it is closed, then put the caret in the search. */
+  const focusSearch = () => {
+    if (isDesktop) {
+      if (!desktopOpen) sidebarPref.set(true);
+    } else {
+      setMobileOpen(true);
+    }
+    // Two frames: the sidebar has to render without `inert` before it takes focus.
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => {
+        const target = document.getElementById(CHAT_SEARCH_ID) ?? document.querySelector<HTMLElement>("#chat-sidebar button");
+        target?.focus();
+      }),
+    );
+  };
+
+  const copyLink = (id: string) => {
+    navigator.clipboard.writeText(chatUrl(lang, id)).then(
+      () => notify(dict.shell.linkCopied),
+      () => notify(dict.shell.copyFailed),
+    );
+  };
+
+  const exportChat = (conversation: StoredConversation) => {
+    // The stored copy: complete once an answer settles (attachments keep only their names).
+    const latest = conversations.get(conversation.id) ?? conversation;
+    notify(format(dict.shell.exported, { name: downloadConversation(latest, dict, lang) }));
+  };
+
+  const togglePin = (conversation: StoredConversation) => conversations.setPinned(conversation.id, !conversation.pinned);
+
+  // Global shortcuts. Read through a ref, so the listener is added once.
+  const shortcutsRef = useRef<(e: KeyboardEvent) => void>(() => {});
   useEffect(() => {
-    newChatRef.current = newChat;
+    shortcutsRef.current = (e: KeyboardEvent) => {
+      if (e.isComposing || e.defaultPrevented) return;
+      const mod = apple ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey;
+      const key = e.key.toLowerCase();
+      const inOverlay = e.target instanceof Element && e.target.closest(OVERLAY_SELECTOR) !== null;
+
+      if (mod && !e.altKey && (key === "/" || e.code === "Slash")) {
+        e.preventDefault();
+        setShortcutsOpen((o) => !o);
+      } else if (inOverlay) {
+        // A dialog or menu has the keyboard: leave the rest to it.
+      } else if (mod && e.shiftKey && !e.altKey && key === "o") {
+        e.preventDefault();
+        newChat();
+      } else if (mod && !e.shiftKey && !e.altKey && key === "k") {
+        e.preventDefault();
+        focusSearch();
+      } else if (e.key === "/" && !e.ctrlKey && !e.metaKey && !e.altKey && !isEditable(e.target)) {
+        const composer = document.querySelector<HTMLTextAreaElement>("[data-chat-composer]");
+        if (!composer) return;
+        e.preventDefault();
+        setMobileOpen(false);
+        composer.focus();
+      }
+    };
   });
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => shortcutsRef.current(e);
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, []);
+
+  // --- Drag and drop: files dropped anywhere on the chat go to the composer.
+  const [dragging, setDragging] = useState(false);
+  const dragDepth = useRef(0);
+  const canDrop = (e: DragEvent) => hasFiles(e) && document.querySelector("[data-chat-composer]") !== null;
+  const onDragEnter = (e: DragEvent) => {
+    if (!canDrop(e)) return;
+    e.preventDefault();
+    dragDepth.current += 1;
+    setDragging(true);
+  };
+  const onDragOver = (e: DragEvent) => {
+    if (!canDrop(e)) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = "copy";
+  };
+  const onDragLeave = (e: DragEvent) => {
+    if (!hasFiles(e)) return;
+    dragDepth.current = Math.max(0, dragDepth.current - 1);
+    if (dragDepth.current === 0) setDragging(false);
+  };
+  const onDrop = (e: DragEvent) => {
+    dragDepth.current = 0;
+    setDragging(false);
+    if (!canDrop(e)) return;
+    e.preventDefault();
+    document.dispatchEvent(new CustomEvent(ATTACH_FILES_EVENT, { detail: Array.from(e.dataTransfer.files) }));
+  };
+  // A file dropped outside the chat area (the sidebar, the header) must not
+  // navigate the tab away to the file.
+  useEffect(() => {
+    const block = (e: globalThis.DragEvent) => {
+      if (e.dataTransfer && Array.from(e.dataTransfer.types).includes("Files")) e.preventDefault();
+    };
+    window.addEventListener("dragover", block);
+    window.addEventListener("drop", block);
+    return () => {
+      window.removeEventListener("dragover", block);
+      window.removeEventListener("drop", block);
+    };
+  }, []);
 
   const open = (id: string) => {
     if (id !== routeId) navigate(`/${lang}/chat/${encodeURIComponent(id)}`);
@@ -206,6 +331,8 @@ export function ChatApp({ lang, dict, languageLabel }: ChatAppProps) {
       <aside
         id="chat-sidebar"
         inert={!sidebarVisible}
+        // Read by the composer: Esc closes the drawer before it stops anything.
+        data-chat-drawer-open={!isDesktop && mobileOpen ? "" : undefined}
         className={cn(
           "fixed inset-y-0 left-0 z-40 shrink-0 overflow-hidden ease-apple md:static md:z-auto md:translate-x-0",
           animate && "transition-[translate,margin] duration-300 motion-reduce:transition-none",
@@ -220,15 +347,25 @@ export function ChatApp({ lang, dict, languageLabel }: ChatAppProps) {
           pathname={pathname}
           list={list}
           activeId={routeId}
+          visible={sidebarVisible}
           onNewChat={newChat}
           onOpen={open}
           onRename={conversations.rename}
+          onTogglePin={togglePin}
+          onCopyLink={copyLink}
+          onExport={exportChat}
           onDelete={remove}
           onClose={toggleSidebar}
         />
       </aside>
 
-      <main className="flex min-w-0 flex-1 flex-col">
+      <main
+        className="relative flex min-w-0 flex-1 flex-col"
+        onDragEnter={onDragEnter}
+        onDragOver={onDragOver}
+        onDragLeave={onDragLeave}
+        onDrop={onDrop}
+      >
         {/* One 48px row: the select sets the height, the buttons take `lg`. */}
         <header className="flex h-16 shrink-0 items-center gap-2 px-3 md:px-4">
           <GlassIconButton
@@ -249,15 +386,78 @@ export function ChatApp({ lang, dict, languageLabel }: ChatAppProps) {
           <GlassIconButton
             size="lg"
             label={dict.newChat}
+            shortcut={shortcutHint(["mod", "Shift", "O"], apple)}
             onClick={newChat}
             className={cn("ml-auto md:ml-0", desktopOpen && "md:hidden")}
           >
             <NewChatIcon />
           </GlassIconButton>
-          <AccountMenu lang={lang} dict={dict} />
+          {/* Desktop only: phones reach the same actions from the chat's row in the sidebar. */}
+          <div className="hidden shrink-0 md:block">
+            <GlassDropdownMenu>
+              <GlassDropdownMenuTrigger aria-label={dict.shell.chatOptions} title={dict.shell.chatOptions} className="!size-12 !px-0">
+                <MoreIcon />
+              </GlassDropdownMenuTrigger>
+              <GlassDropdownMenuContent align="end" className="w-60">
+                {routeId && current && (
+                  <>
+                    <GlassDropdownMenuItem onSelect={() => togglePin(current)}>
+                      {current.pinned ? <UnpinIcon /> : <PinIcon />}
+                      {current.pinned ? dict.shell.unpin : dict.shell.pin}
+                    </GlassDropdownMenuItem>
+                    <GlassDropdownMenuItem onSelect={() => copyLink(current.id)}>
+                      <LinkIcon />
+                      {dict.shell.copyLink}
+                    </GlassDropdownMenuItem>
+                    <GlassDropdownMenuItem onSelect={() => exportChat(current)}>
+                      <DownloadIcon />
+                      {dict.shell.exportMarkdown}
+                    </GlassDropdownMenuItem>
+                    <GlassDropdownMenuSeparator />
+                  </>
+                )}
+                <GlassDropdownMenuItem onSelect={() => setShortcutsOpen(true)}>
+                  <KeyboardIcon />
+                  <span className="flex-1">{dict.shell.shortcuts}</span>
+                  <span aria-hidden className="text-[13px] opacity-60">
+                    {shortcutLabel(["mod", "/"], apple)}
+                  </span>
+                </GlassDropdownMenuItem>
+              </GlassDropdownMenuContent>
+            </GlassDropdownMenu>
+          </div>
+          <AccountMenu lang={lang} dict={dict} onShowShortcuts={() => setShortcutsOpen(true)} />
         </header>
         {content}
+
+        {/* Drop target: drag-and-drop is a shortcut, the attach button stays the accessible way in. */}
+        <div
+          aria-hidden
+          data-chat-dropzone=""
+          className={cn(
+            "pointer-events-none absolute inset-2 z-30 flex flex-col items-center justify-center gap-2 rounded-[28px] border-2 border-dashed border-accent bg-canvas/85 text-center backdrop-blur-sm transition-[opacity,visibility] duration-200 motion-reduce:transition-none",
+            dragging ? "visible opacity-100" : "invisible opacity-0",
+          )}
+        >
+          <span className="flex size-12 items-center justify-center rounded-full bg-accent/10 text-accent [&_svg]:size-6">
+            <UploadIcon />
+          </span>
+          <p className="text-[17px] font-semibold text-ink">{dict.shell.dropTitle}</p>
+          <p className="px-6 text-fine text-ink-secondary">{dict.shell.dropHint}</p>
+        </div>
+
+        <div role="status" aria-live="polite" className="pointer-events-none fixed inset-x-0 top-20 z-50 flex justify-center px-4">
+          {notice && (
+            <p
+              key={notice.key}
+              className="max-w-full rounded-full bg-ink px-4 py-2 text-center text-fine font-medium text-canvas shadow-lg"
+            >
+              {notice.text}
+            </p>
+          )}
+        </div>
       </main>
+      <ShortcutsDialog dict={dict} open={shortcutsOpen} onOpenChange={setShortcutsOpen} />
     </div>
   );
 }

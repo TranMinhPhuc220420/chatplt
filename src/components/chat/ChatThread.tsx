@@ -29,6 +29,10 @@ interface ChatThreadProps {
   onCreated: (id: string) => void;
 }
 
+function textLength(message: ChatMessage | undefined) {
+  return message?.parts.reduce((n, p) => n + (p.type === "text" ? p.text.length : 0), 0) ?? 0;
+}
+
 function firstUserText(messages: ChatMessage[]) {
   const first = messages.find((m) => m.role === "user");
   return (
@@ -71,13 +75,30 @@ export function ChatThread({ id, lang, dict, model, initialMessages, onCreated }
   }, [id, messages, status, onCreated]);
 
   // --- Scrolling: follow the stream only while the reader is at the bottom.
+  // Scrolling up (wheel, touch, keys) detaches from the bottom right away, even
+  // within the stick threshold, so streaming never drags the reader back down.
   const scrollRef = useRef<HTMLDivElement>(null);
   const atBottom = useRef(true);
+  const detached = useRef(false);
+  // A smooth "jump to latest" is in flight: its intermediate positions aren't the reader leaving.
+  const jumping = useRef(false);
   const [showJump, setShowJump] = useState(false);
+  // What the reader last saw at the bottom; anything newer lights the jump button's dot.
+  const contentKey = `${messages.length}:${textLength(messages.at(-1))}:${status}`;
+  const [seenKey, setSeenKey] = useState(contentKey);
+  const unseen = showJump && seenKey !== contentKey;
 
-  const scrollToBottom = (behavior: ScrollBehavior = "auto") => {
+  const scrollToBottom = (smooth = false) => {
     const el = scrollRef.current;
-    if (el) el.scrollTo({ top: el.scrollHeight, behavior });
+    if (!el) return;
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    el.scrollTo({ top: el.scrollHeight, behavior: smooth && !reduce ? "smooth" : "auto" });
+  };
+
+  const stick = () => {
+    atBottom.current = true;
+    detached.current = false;
+    setShowJump(false);
   };
 
   useLayoutEffect(() => {
@@ -87,12 +108,46 @@ export function ChatThread({ id, lang, dict, model, initialMessages, onCreated }
   const onScroll = () => {
     const el = scrollRef.current;
     if (!el) return;
-    atBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < STICK_THRESHOLD_PX;
-    setShowJump(!atBottom.current);
+    const distance = el.scrollHeight - el.scrollTop - el.clientHeight;
+    if (jumping.current) {
+      if (distance < 8) jumping.current = false;
+      return;
+    }
+    // Once detached, only coming (almost) all the way back down re-attaches.
+    const near = distance < (detached.current ? 8 : STICK_THRESHOLD_PX);
+    if (near) detached.current = false;
+    if (near !== atBottom.current || showJump === near) {
+      atBottom.current = near;
+      setShowJump(!near);
+      if (!near) setSeenKey(contentKey);
+    }
+  };
+
+  const detach = () => {
+    const el = scrollRef.current;
+    if (!el || el.scrollHeight <= el.clientHeight) return;
+    jumping.current = false;
+    detached.current = true;
+    atBottom.current = false;
   };
 
   const composerRef = useRef<ComposerHandle>(null);
   const empty = messages.length === 0;
+
+  // Content also grows without a message change (fonts, wrapping, the sources
+  // block, a resized window): keep the bottom in view while stuck to it.
+  const listRef = useRef<HTMLOListElement>(null);
+  useEffect(() => {
+    const list = listRef.current;
+    const scroller = scrollRef.current;
+    if (!list || !scroller) return;
+    const observer = new ResizeObserver(() => {
+      if (atBottom.current && !jumping.current) scroller.scrollTop = scroller.scrollHeight;
+    });
+    observer.observe(list);
+    observer.observe(scroller);
+    return () => observer.disconnect();
+  }, [empty]);
 
   // The empty state and the thread render the composer in different places, so
   // it remounts on the first message; keep the caret in it.
@@ -102,8 +157,19 @@ export function ChatThread({ id, lang, dict, model, initialMessages, onCreated }
 
   const submit = (text: string, files: FileUIPart[]) => {
     clearError();
-    atBottom.current = true;
+    stick();
     void sendMessage(files.length ? { text, files } : { text }, { body: requestBody });
+  };
+
+  // Editing keeps the message id and its attachments; the SDK drops every later
+  // message and regenerates from the edited one.
+  const editMessage = (message: ChatMessage, text: string) => {
+    if (busy) return;
+    clearError();
+    stick();
+    const files = message.parts.filter((p): p is FileUIPart => p.type === "file");
+    void sendMessage({ text, files, messageId: message.id }, { body: requestBody });
+    composerRef.current?.focus();
   };
 
   const last = messages.at(-1);
@@ -138,8 +204,20 @@ export function ChatThread({ id, lang, dict, model, initialMessages, onCreated }
 
   return (
     <div className="relative flex min-h-0 flex-1 flex-col">
-      <div ref={scrollRef} onScroll={onScroll} className="flex-1 overflow-y-auto">
-        <ol aria-busy={busy} className="mx-auto flex w-full max-w-[760px] flex-col gap-8 px-4 pt-6 pb-10 md:px-6">
+      <div
+        ref={scrollRef}
+        onScroll={onScroll}
+        onScrollEnd={() => {
+          jumping.current = false;
+          onScroll();
+        }}
+        onWheel={(e) => e.deltaY < 0 && detach()}
+        onTouchMove={detach}
+        onKeyDown={(e) => ["ArrowUp", "PageUp", "Home"].includes(e.key) && detach()}
+        data-chat-scroller
+        className="flex-1 overflow-y-auto"
+      >
+        <ol ref={listRef} aria-busy={busy} className="mx-auto flex w-full max-w-[760px] flex-col gap-8 px-4 pt-6 pb-10 md:px-6">
           {messages.map((message, i) => {
             const isLast = i === messages.length - 1;
             return (
@@ -150,6 +228,8 @@ export function ChatThread({ id, lang, dict, model, initialMessages, onCreated }
                   streaming={isLast && status === "streaming" && message.role === "assistant"}
                   canRegenerate={isLast && !busy && message.role === "assistant"}
                   onRegenerate={() => void regenerate({ messageId: message.id, body: requestBody })}
+                  canEdit={!busy}
+                  onEdit={(text) => editMessage(message, text)}
                 />
               </li>
             );
@@ -189,13 +269,23 @@ export function ChatThread({ id, lang, dict, model, initialMessages, onCreated }
           <GlassIconButton
             label={dict.scrollToBottom}
             tabIndex={showJump ? 0 : -1}
+            aria-hidden={!showJump || undefined}
             onClick={() => {
-              atBottom.current = true;
-              scrollToBottom("smooth");
+              stick();
+              jumping.current = true;
+              scrollToBottom(true);
             }}
           >
             <ArrowDownIcon />
           </GlassIconButton>
+          {/* New content arrived below while the reader was scrolled up. */}
+          {unseen && (
+            <span
+              aria-hidden
+              data-unseen
+              className="pointer-events-none absolute -top-0.5 -right-0.5 size-2.5 rounded-full bg-accent ring-2 ring-canvas"
+            />
+          )}
         </div>
         {composer}
         <p className="pt-2 text-center text-[12px] text-ink-secondary">{dict.disclaimer}</p>

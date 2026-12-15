@@ -71,7 +71,7 @@ export default async function CaseStudyPage({ params }: PageProps<"/[lang]/proje
           <div className="relative mx-auto w-full max-w-apple-wide px-4 pt-32 pb-6 md:px-6 md:pb-10">
             <a
               href={`/${lang}#projects`}
-              className="mb-6 inline-block text-body text-white/80 hover:text-white hover:underline"
+              className="mb-4 inline-block py-2 text-body text-white/80 hover:text-white hover:underline"
             >
               <span aria-hidden>‹ </span>
               {cs.back}
@@ -79,7 +79,7 @@ export default async function CaseStudyPage({ params }: PageProps<"/[lang]/proje
             <GlassCard className="w-full rounded-[36px]">
               <div className="flex flex-col gap-6 p-8 md:flex-row md:items-end md:justify-between md:p-12">
                 <div>
-                  <p className="mb-3 text-lede font-semibold opacity-70">{dict.projects.eyebrow}</p>
+                  <p className="mb-3 text-lede font-semibold opacity-70">{cs.eyebrow}</p>
                   <h1 className="text-headline">{copy.title}</h1>
                   <p className="mt-4 max-w-[620px] text-lede opacity-85">{copy.summary}</p>
                 </div>
@@ -121,7 +121,9 @@ export default async function CaseStudyPage({ params }: PageProps<"/[lang]/proje
               className="group relative isolate flex min-h-[260px] flex-col justify-end overflow-hidden rounded-stage bg-night p-8 text-white"
             >
               <CoverArt cover={next.cover} hoverZoom />
-              <span className="relative text-fine font-semibold text-white/70 uppercase">{cs.next}</span>
+              {/* Scrim: the cover's bright rings ran right through the label. */}
+              <span aria-hidden className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/35 to-transparent" />
+              <span className="relative text-fine font-semibold text-white/85 uppercase">{cs.next}</span>
               <span className="relative mt-2 text-title">
                 {nextCopy.title} <span aria-hidden>›</span>
               </span>
