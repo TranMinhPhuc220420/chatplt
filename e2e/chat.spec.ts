@@ -195,6 +195,8 @@ test.describe("chat shell", () => {
       { id: "seed-1", title: "API rate limits" },
     ]);
     await gotoReady(page, "/en/chat/seed-0");
+    // The thread renders once the app has hydrated, and its shortcuts with it.
+    await expect(page.locator("[data-role=user]")).toBeVisible();
 
     await page.keyboard.press("Control+/");
     const help = page.getByRole("dialog", { name: "Keyboard shortcuts" });
@@ -223,7 +225,8 @@ test.describe("chat shell", () => {
 
   test("Esc stops generating", async ({ page }) => {
     await gotoReady(page, "/en/chat");
-    await composer(page).fill("Tell me everything");
+    // "/slow" holds the mock's retrieval step, so Esc always lands mid-stream.
+    await composer(page).fill("/slow Tell me everything");
     await composer(page).press("Enter");
     await expect(page.getByRole("button", { name: "Stop generating" })).toBeVisible();
     await page.keyboard.press("Escape");
