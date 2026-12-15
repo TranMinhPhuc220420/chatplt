@@ -19,6 +19,12 @@
       // Lets the Worker call itself (used by OpenNext for some internal requests).
       "binding": "WORKER_SELF_REFERENCE",
       "service": "chatplt"
+    },
+    {
+      // RAG chat backend (github.com/TranMinhPhuc220420/chatplt-backend). It has no
+      // public URL; /api/chat proxies to it. Without it, /api/chat serves the mock.
+      "binding": "CHAT_BACKEND",
+      "service": "chatplt-backend"
     }
   ],
   "observability": {
