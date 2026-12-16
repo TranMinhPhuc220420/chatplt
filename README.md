@@ -162,7 +162,7 @@ The client uses the [AI SDK UI message stream protocol](https://ai-sdk.dev/docs/
 - forwards the visitor IP from `cf-connecting-ip` as `x-client-ip` (the backend rate-limits on a salted hash of it),
 - streams the backend's response through unchanged, and turns a JSON error from it (`rate_limited`, `payload_too_large`, …) into a stream `error` so the UI shows its error state.
 
-A deployment on Cloudflare **without** the binding answers with a stream `error` (`internal_error`) and logs `[chat] CHAT_BACKEND binding is missing`, so a misconfigured production never shows mock answers to visitors. PR previews set `CHAT_MOCK=1` (`wrangler.jsonc` › `previews.vars`), so a preview without the binding serves the mock. The backend may also send a `data-attachments` part, `{ skipped: [{ filename, mediaType, reason }] }`, listing files it answered without (`reason`: `too_large`, `total_too_large`, `unsupported_type`, `not_inline`, `unreadable`, `text_limit`); its type is in `src/lib/chat/types.ts`.
+A deployment on Cloudflare **without** the binding answers with a stream `error` (`internal_error`) and logs `[chat] CHAT_BACKEND service binding is missing`, so a misconfigured production never shows mock answers to visitors. `CHAT_MOCK=1` serves the mock even when the binding exists; PR previews set it (`wrangler.jsonc` › `previews.vars`) because their URLs are public and their service bindings reach the production backend, which would spend its quota. The rules live in `src/lib/chat/mode.ts`. The backend may also send a `data-attachments` part, `{ skipped: [{ filename, mediaType, reason }] }`, listing files it answered without (`reason`: `too_large`, `total_too_large`, `unsupported_type`, `not_inline`, `unreadable`, `text_limit`); its type is in `src/lib/chat/types.ts`.
 
 Set the build variable `NEXT_PUBLIC_CHAT_MODELS` to the backend's `ENABLED_MODELS` (`gemini` on the free tier) so the picker only offers models that work. Off Cloudflare (`next dev`, the standalone server used by e2e), the mock answers.
 
@@ -335,7 +335,7 @@ gcloud run deploy liquid-glass-landing \
 - `e2e/feedback.spec.ts` covers 👍 / 👎: toggling, switching, persistence across reloads, the event payload, JA labels and regenerate dropping the rating.
 - `e2e/ask.spec.ts` covers the "Ask the assistant" box: button and suggested question → typed (not sent) in the composer, `q` removed from the URL, EN and JA, new chat clears it, open chats ignore it.
 - `e2e/seo.spec.ts` checks that sitemap, robots, RSS, canonical, hreflang and og tags never point at localhost (the e2e build sets no `NEXT_PUBLIC_SITE_URL`).
-- `tests/unit/*.test.ts` (`npm run test:unit`, Node's built-in runner, no extra dependency) cover the pure helpers: site URL resolution, the placeholder check, client IP extraction, chat prompt links, and feedback in the history store.
+- `tests/unit/*.test.ts` (`npm run test:unit`, Node's built-in runner, no extra dependency) cover the pure helpers: site URL resolution, the placeholder check, client IP extraction, chat prompt links, feedback in the history store, how `/api/chat` picks the backend or the mock, and the `wrangler.jsonc` settings it depends on.
 - The e2e web server is `scripts/start-standalone.mjs`, the same standalone output the Docker image runs.
 - `.github/workflows/ci.yml` runs lint → typecheck → unit tests → build → Playwright on every push and PR. The report is uploaded when a run fails.
 

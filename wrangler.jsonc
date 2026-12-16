@@ -9,8 +9,9 @@
     "nodejs_compat",
     // fetch() may only reach public hosts (OG image font, Resend API).
     "global_fetch_strictly_public",
-    // request.signal fires when the visitor disconnects (default only from 2026-11-17),
-    // so pressing Stop in the chat also cancels the call to chatplt-backend.
+    // request.signal aborts when the browser disconnects, so the chat Stop button
+    // cancels the fetch to CHAT_BACKEND and with it the LLM call. Default from
+    // compatibility_date 2026-11-17; remove this flag when the date is moved past it.
     "enable_request_signal"
   ],
   "assets": {
@@ -25,7 +26,8 @@
     },
     {
       // RAG chat backend (github.com/TranMinhPhuc220420/chatplt-backend). It has no
-      // public URL; /api/chat proxies to it. Without it, /api/chat serves the mock.
+      // public URL; /api/chat proxies to it. Without it, /api/chat fails closed with
+      // internal_error (set CHAT_MOCK=1 for the mock).
       "binding": "CHAT_BACKEND",
       "service": "chatplt-backend"
     }
@@ -59,9 +61,8 @@
       }
     ],
     "vars": {
-      // Previews may not get the CHAT_BACKEND service binding
-      // (https://developers.cloudflare.com/workers/previews/limitations/); let them serve
-      // the mock chat instead of an error. Production never sets this.
+      // Preview URLs are public and their service bindings reach the production
+      // backend, so PR previews would spend its rate limit and LLM budget. Mock instead.
       "CHAT_MOCK": "1"
     }
   }
