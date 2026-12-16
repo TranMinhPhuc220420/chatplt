@@ -6,7 +6,7 @@ import { resolveSiteUrl } from "./site-url.ts";
  * and OG images, so it must be the real domain (placeholder until then: the
  * build warns, see site-check.ts).
  */
-export const PRODUCTION_URL = "https://yourname.dev";
+export const PRODUCTION_URL = "https://chatplt.dev-minhphuc.workers.dev";
 
 /**
  * Language-independent site data: identity, links, and the structural data
