@@ -18,6 +18,23 @@ export type ChatDataParts = {
     query: string;
     count?: number;
   };
+  /**
+   * Files from the last message the backend skipped or used only in part. Sent
+   * only when there are any. `reason` is a stable code for the UI to translate.
+   */
+  attachments: {
+    files: {
+      filename: string;
+      reason:
+        | "unsupported_type"
+        | "not_inline"
+        | "too_large"
+        | "total_too_large"
+        | "conversion_failed"
+        | "text_limit"
+        | "truncated";
+    }[];
+  };
 };
 
 export type ChatMessage = UIMessage<ChatMetadata, ChatDataParts>;

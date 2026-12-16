@@ -158,7 +158,9 @@ The client uses the [AI SDK UI message stream protocol](https://ai-sdk.dev/docs/
 - forwards the visitor IP from `cf-connecting-ip` as `x-client-ip` (the backend rate-limits on a salted hash of it),
 - streams the backend's response through unchanged, and turns a JSON error from it (`rate_limited`, `payload_too_large`, …) into a stream `error` so the UI shows its error state.
 
-Set the build variable `NEXT_PUBLIC_CHAT_MODELS` to the backend's `ENABLED_MODELS` (`gemini` on the free tier) so the picker only offers models that work. Without the binding (`next dev`, `npm run preview` without the backend running), the mock answers.
+A deployment on Cloudflare **without** the binding answers with a stream `error` (`internal_error`) and logs `[chat] CHAT_BACKEND binding is missing`, so a misconfigured production never shows mock answers to visitors. PR previews set `CHAT_MOCK=1` (`wrangler.jsonc` › `previews.vars`), so a preview without the binding serves the mock. The backend may also send a `data-attachments` part listing files it skipped or cut (`reason`: `too_large`, `unsupported_type`, …); its type is in `src/lib/chat/types.ts`.
+
+Set the build variable `NEXT_PUBLIC_CHAT_MODELS` to the backend's `ENABLED_MODELS` (`gemini` on the free tier) so the picker only offers models that work. Off Cloudflare (`next dev`, the standalone server used by e2e), the mock answers.
 
 Other options:
 
