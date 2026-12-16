@@ -1,5 +1,6 @@
 import "server-only";
 import { headers } from "next/headers";
+import { clientIp } from "./client-ip";
 
 /**
  * Best-effort, per-instance sliding-window rate limiter. On serverless every
@@ -23,8 +24,11 @@ export function createRateLimiter({ windowMs, max, maxKeys = 10_000 }: { windowM
   };
 }
 
-/** The caller's IP as the proxy in front reports it ("unknown" without one). */
+/**
+ * The caller's IP from a header the platform sets: `cf-connecting-ip` on
+ * Cloudflare, the nearest proxy's `x-forwarded-for` hop elsewhere ("unknown"
+ * without one). See client-ip.ts.
+ */
 export async function clientKey(): Promise<string> {
-  const h = await headers();
-  return h.get("x-forwarded-for")?.split(",")[0]?.trim() || h.get("x-real-ip") || "unknown";
+  return clientIp(await headers());
 }
