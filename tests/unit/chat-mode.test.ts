@@ -1,7 +1,7 @@
 // Run with `npm run test:unit` (node --test; Node strips the types).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { resolveChatMode } from "./mode.ts";
+import { resolveChatMode } from "../../src/lib/chat/mode.ts";
 
 const backend = { fetch: async () => new Response() };
 

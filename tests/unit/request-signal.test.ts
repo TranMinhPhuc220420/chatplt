@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
-const raw = readFileSync(new URL("../../../wrangler.jsonc", import.meta.url), "utf8");
+const raw = readFileSync(new URL("../../wrangler.jsonc", import.meta.url), "utf8");
 // Line comments only (the file has no block comments and no "//" inside strings).
 const config = JSON.parse(raw.replace(/^\s*\/\/.*$/gm, "")) as {
   compatibility_date: string;

@@ -5,8 +5,18 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react"
 import type { Dictionary } from "@/i18n/dictionaries/en";
 import { format } from "@/i18n/format";
 import { cn } from "@/lib/cn";
-import type { ChatMessage } from "@/lib/chat/types";
-import { CheckIcon, CopyIcon, DocIcon, GlobeIcon, PencilIcon, RefreshIcon, Spinner } from "./icons";
+import type { ChatMessage, FeedbackRating } from "@/lib/chat/types";
+import {
+  CheckIcon,
+  CopyIcon,
+  DocIcon,
+  GlobeIcon,
+  PencilIcon,
+  RefreshIcon,
+  Spinner,
+  ThumbDownIcon,
+  ThumbUpIcon,
+} from "./icons";
 import { Markdown, type CitationOptions } from "./Markdown";
 import { MessageEditor } from "./MessageEditor";
 
@@ -37,11 +47,14 @@ function ActionButton({
   label,
   onClick,
   children,
+  pressed,
   ref,
 }: {
   label: string;
   onClick: () => void;
   children: React.ReactNode;
+  /** Makes it a toggle button (`aria-pressed`). */
+  pressed?: boolean;
   ref?: React.Ref<HTMLButtonElement>;
 }) {
   return (
@@ -50,8 +63,12 @@ function ActionButton({
       type="button"
       onClick={onClick}
       aria-label={label}
+      aria-pressed={pressed}
       title={label}
-      className="flex size-8 items-center justify-center rounded-lg text-ink-secondary transition hover:bg-canvas-alt hover:text-ink"
+      className={cn(
+        "flex size-8 items-center justify-center rounded-lg text-ink-secondary transition hover:bg-canvas-alt hover:text-ink",
+        pressed && "text-ink",
+      )}
     >
       {children}
     </button>
@@ -145,6 +162,36 @@ interface MessageViewProps {
   canEdit?: boolean;
   /** Replace this user message's text, drop everything after it and regenerate. */
   onEdit?: (text: string) => void;
+  /** The reader's 👍 / 👎 on this answer, if any (assistant messages). */
+  feedback?: FeedbackRating;
+  /** Rate this answer; `null` takes the rating back. Omitted: no feedback buttons. */
+  onFeedback?: (rating: FeedbackRating | null) => void;
+}
+
+function FeedbackButtons({
+  dict,
+  value,
+  onChange,
+}: {
+  dict: ChatDict;
+  value: FeedbackRating | undefined;
+  onChange: (rating: FeedbackRating | null) => void;
+}) {
+  // Pressing the chosen thumb again takes the rating back.
+  const toggle = (rating: FeedbackRating) => onChange(value === rating ? null : rating);
+  return (
+    <>
+      <ActionButton label={dict.goodResponse} pressed={value === "up"} onClick={() => toggle("up")}>
+        <ThumbUpIcon filled={value === "up"} />
+      </ActionButton>
+      <ActionButton label={dict.badResponse} pressed={value === "down"} onClick={() => toggle("down")}>
+        <ThumbDownIcon filled={value === "down"} />
+      </ActionButton>
+      <span role="status" className="sr-only">
+        {value ? dict.feedbackThanks : ""}
+      </span>
+    </>
+  );
 }
 
 export function MessageView(props: MessageViewProps) {
@@ -214,7 +261,15 @@ function UserMessage({ message, dict, canEdit = false, onEdit }: MessageViewProp
   );
 }
 
-function AssistantMessage({ message, dict, streaming, canRegenerate, onRegenerate }: MessageViewProps) {
+function AssistantMessage({
+  message,
+  dict,
+  streaming,
+  canRegenerate,
+  onRegenerate,
+  feedback,
+  onFeedback,
+}: MessageViewProps) {
   const uid = useId();
   const [active, setActive] = useState<number | null>(null);
   const flash = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -287,13 +342,20 @@ function AssistantMessage({ message, dict, streaming, canRegenerate, onRegenerat
       {sources.length > 0 && !streaming && <Sources sources={sources} dict={dict} targetId={targetId} active={active} />}
 
       {!streaming && text && (
-        <div className="mt-2 flex gap-0.5 opacity-100 transition md:opacity-0 md:group-hover/message:opacity-100 md:group-focus-within/message:opacity-100">
+        <div
+          className={cn(
+            "mt-2 flex gap-0.5 opacity-100 transition",
+            // Hover-only on desktop, except while a rating is set: the chosen thumb stays in view.
+            !feedback && "md:opacity-0 md:group-hover/message:opacity-100 md:group-focus-within/message:opacity-100",
+          )}
+        >
           <CopyButton text={text} dict={dict} />
           {canRegenerate && (
             <ActionButton label={dict.regenerate} onClick={onRegenerate}>
               <RefreshIcon />
             </ActionButton>
           )}
+          {onFeedback && <FeedbackButtons dict={dict} value={feedback} onChange={onFeedback} />}
         </div>
       )}
     </div>
