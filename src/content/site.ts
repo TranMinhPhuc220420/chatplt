@@ -9,8 +9,8 @@ export const site = {
   handle: "yourname",
   domainSuffix: ".dev",
   email: "hello@example.com",
-  /** Public URL, used for metadata, sitemap and OG image links. */
-  url: process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000",
+  /** Public origin for metadata, sitemap and OG image links. Set at build time by next.config.ts (site-url.ts). */
+  url: process.env.SITE_URL ?? "http://localhost:3000",
   socials: [
     { label: "GitHub", href: "https://github.com/" },
     { label: "LinkedIn", href: "https://www.linkedin.com/" },

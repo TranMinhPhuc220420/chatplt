@@ -12,8 +12,9 @@ const config = {
     incrementalCache: staticAssetsIncrementalCache,
   }),
   // OpenNext defaults to `npm run build`, which on Workers Builds (WORKERS_CI=1)
-  // runs this OpenNext build again (scripts/build.mjs). Call Next directly.
-  buildCommand: "npx next build",
+  // runs this OpenNext build again. `--next` makes scripts/build.mjs run plain
+  // `next build` (plus its content checks).
+  buildCommand: "node scripts/build.mjs --next",
 };
 
 export default config;

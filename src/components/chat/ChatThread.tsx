@@ -7,6 +7,8 @@ import type { Locale } from "@/i18n/config";
 import type { Dictionary } from "@/i18n/dictionaries/en";
 import { cn } from "@/lib/cn";
 import { chatApiUrl, type ChatModelId } from "@/lib/chat/models";
+import { MAX_PREFILL_CHARS } from "@/lib/chat/prefill";
+import { rate } from "@/lib/chat/feedback";
 import { conversations, titleFrom } from "@/lib/chat/store";
 import type { ChatMessage, ChatRequestBody } from "@/lib/chat/types";
 import { GlassButton } from "@/components/liquid-glass/glass-button";
@@ -31,6 +33,10 @@ interface ChatThreadProps {
 
 function textLength(message: ChatMessage | undefined) {
   return message?.parts.reduce((n, p) => n + (p.type === "text" ? p.text.length : 0), 0) ?? 0;
+}
+
+function plainText(message: ChatMessage | undefined) {
+  return message?.parts.map((p) => (p.type === "text" ? p.text : "")).join("") ?? "";
 }
 
 function firstUserText(messages: ChatMessage[]) {
@@ -149,6 +155,20 @@ export function ChatThread({ id, lang, dict, model, initialMessages, onCreated }
     return () => observer.disconnect();
   }, [empty]);
 
+  // A question handed over from a case study or blog post (`?q=`): put it in
+  // the message box for the reader to send or edit, never send it for them.
+  // Then drop it from the URL so a reload or a shared link doesn't refill it.
+  useEffect(() => {
+    if (!empty) return;
+    const params = new URLSearchParams(window.location.search);
+    const question = params.get("q")?.trim().slice(0, MAX_PREFILL_CHARS);
+    if (!question) return;
+    composerRef.current?.setText(question);
+    params.delete("q");
+    const rest = params.toString();
+    window.history.replaceState(window.history.state, "", `${window.location.pathname}${rest ? `?${rest}` : ""}${window.location.hash}`);
+  }, [empty]);
+
   // The empty state and the thread render the composer in different places, so
   // it remounts on the first message; keep the caret in it.
   useEffect(() => {
@@ -230,6 +250,15 @@ export function ChatThread({ id, lang, dict, model, initialMessages, onCreated }
                   onRegenerate={() => void regenerate({ messageId: message.id, body: requestBody })}
                   canEdit={!busy}
                   onEdit={(text) => editMessage(message, text)}
+                  onRate={(rating) =>
+                    rate({
+                      messageId: message.id,
+                      rating,
+                      question: plainText(messages.slice(0, i).findLast((m) => m.role === "user")),
+                      answer: plainText(message),
+                      locale: lang,
+                    })
+                  }
                 />
               </li>
             );

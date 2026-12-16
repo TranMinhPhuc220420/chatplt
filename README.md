@@ -29,7 +29,7 @@ Glass draws with WebGL2 in every current browser. On first load, glass buttons a
 | Case study bodies | `src/content/projects/<slug>.<lang>.mdx` |
 | Blog posts: metadata (slug, date, category, reading time, cover, title/summary per locale) | `src/content/blog.ts` |
 | Blog post bodies | `src/content/blog/<slug>.<lang>.mdx` |
-| Public URL (canonical, sitemap, OG) | `NEXT_PUBLIC_SITE_URL` |
+| Public URL (canonical, sitemap, OG) | `NEXT_PUBLIC_SITE_URL`, else `PRODUCTION_URL` in `site-url.ts` |
 | Privacy policy and terms (plain-language starting point, not legal advice: review before launch); bump the date when either changes | `legal` in each dictionary, `src/content/legal.ts` |
 
 The projects, metrics, case studies and blog posts are **placeholders**. Replace them before publishing.
@@ -248,7 +248,7 @@ NEXT_PUBLIC_SITE_URL=https://chatplt.<subdomain>.workers.dev npm run deploy
 npx wrangler secret put RESEND_API_KEY     # also CONTACT_TO_EMAIL, CONTACT_FROM_EMAIL
 ```
 
-Or connect the repo in the dashboard (**Workers → chatplt → Settings → Builds**): build command `npx opennextjs-cloudflare build`, deploy command `npx opennextjs-cloudflare deploy`, build variables `NEXT_PUBLIC_SITE_URL` and `NODE_VERSION=22`. Every push to `main` then deploys.
+Or connect the repo in the dashboard (**Workers → chatplt → Settings → Builds**): build command `npx opennextjs-cloudflare build`, deploy command `npx opennextjs-cloudflare deploy`, build variable `NODE_VERSION=22`, plus `NEXT_PUBLIC_SITE_URL` for a custom domain (without it, Workers Builds uses `PRODUCTION_URL` from `site-url.ts`, never localhost). Every push to `main` then deploys.
 
 Caveats on Workers today:
 

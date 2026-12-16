@@ -141,3 +141,16 @@ export const SearchIcon = () => (
     <path d="m12.75 12.75 3.75 3.75" />
   </Icon>
 );
+
+/** Thumbs up; `filled` marks the chosen rating. Thumbs down is the same shape, flipped. */
+export const ThumbUpIcon = ({ filled = false }: { filled?: boolean }) => (
+  <Icon className="size-4 shrink-0" fill={filled ? "currentColor" : "none"}>
+    <path d="M6 9v8H3.5V9H6Zm0 0 3.2-5.6a1.6 1.6 0 0 1 3 .9L11.6 8h3.9a1.6 1.6 0 0 1 1.6 1.9l-1.2 5.8a1.6 1.6 0 0 1-1.6 1.3H6" />
+  </Icon>
+);
+
+export const ThumbDownIcon = ({ filled = false }: { filled?: boolean }) => (
+  <span className="inline-flex rotate-180">
+    <ThumbUpIcon filled={filled} />
+  </span>
+);

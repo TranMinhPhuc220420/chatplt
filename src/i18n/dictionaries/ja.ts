@@ -163,6 +163,22 @@ const ja: Dictionary = {
     cta: "似たようなプロジェクトをお考えですか？",
     ctaButton: "相談する",
   },
+  ask: {
+    projectTitle: "このプロジェクトについて質問する",
+    postTitle: "この記事について質問する",
+    body: "アシスタントがこのサイトの内容をもとに、出典付きで回答します。",
+    project: [
+      "「{title}」はどんな課題を解決しましたか？",
+      "「{title}」の技術スタックと、その理由は？",
+      "今「{title}」を作り直すなら、何を変えますか？",
+    ],
+    post: [
+      "「{title}」を3つのポイントで要約してください。",
+      "「{title}」を自分のプロジェクトに活かすには？",
+      "「{title}」で触れているトレードオフは何ですか？",
+    ],
+    own: "自由に質問する",
+  },
   blog: {
     title: "ブログ",
     eyebrow: "開発の現場から",
@@ -274,6 +290,8 @@ const ja: Dictionary = {
     copied: "コピーしました",
     copyCode: "コードをコピー",
     regenerate: "再生成",
+    feedbackUp: "良い回答",
+    feedbackDown: "良くない回答",
     error: "応答の生成中にエラーが発生しました。",
     retry: "再試行",
     scrollToBottom: "最新のメッセージへ移動",

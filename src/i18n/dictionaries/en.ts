@@ -165,6 +165,22 @@ const en = {
     cta: "Have a similar project?",
     ctaButton: "Let's talk",
   },
+  ask: {
+    projectTitle: "Ask about this project",
+    postTitle: "Ask about this article",
+    body: "The assistant answers from this site and shows the sources it used.",
+    project: [
+      "What problem did “{title}” solve?",
+      "Which stack did “{title}” use, and why?",
+      "What would you do differently on “{title}” today?",
+    ],
+    post: [
+      "Summarize “{title}” in three points.",
+      "How would I apply “{title}” to my own project?",
+      "What are the trade-offs discussed in “{title}”?",
+    ],
+    own: "Ask your own question",
+  },
   blog: {
     title: "Blog",
     eyebrow: "Notes from the workbench",
@@ -276,6 +292,8 @@ const en = {
     copied: "Copied",
     copyCode: "Copy code",
     regenerate: "Regenerate",
+    feedbackUp: "Good response",
+    feedbackDown: "Bad response",
     error: "Something went wrong while generating a response.",
     retry: "Try again",
     scrollToBottom: "Scroll to latest message",

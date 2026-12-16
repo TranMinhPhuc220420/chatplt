@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { AskAbout } from "@/components/AskAbout";
 import { BackToTop } from "@/components/blog/BackToTop";
 import { PostCard } from "@/components/blog/PostCard";
 import { ReadingProgress } from "@/components/blog/ReadingProgress";
@@ -217,6 +218,7 @@ export default async function BlogPostPage({ params }: PageProps<"/[lang]/blog/[
                 </div>
               </div>
 
+              <AskAbout lang={lang} dict={dict.ask} kind="post" title={title} className="mt-12" />
               <AuthorCard lang={lang} dict={dict} />
               <PostNav lang={lang} dict={b} newer={newer} older={older} />
             </div>

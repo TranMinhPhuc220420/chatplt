@@ -6,7 +6,8 @@ import type { Dictionary } from "@/i18n/dictionaries/en";
 import { format } from "@/i18n/format";
 import { cn } from "@/lib/cn";
 import type { ChatMessage } from "@/lib/chat/types";
-import { CheckIcon, CopyIcon, DocIcon, GlobeIcon, PencilIcon, RefreshIcon, Spinner } from "./icons";
+import { useFeedback, type Rating } from "@/lib/chat/feedback";
+import { CheckIcon, CopyIcon, DocIcon, GlobeIcon, PencilIcon, RefreshIcon, Spinner, ThumbDownIcon, ThumbUpIcon } from "./icons";
 import { Markdown, type CitationOptions } from "./Markdown";
 import { MessageEditor } from "./MessageEditor";
 
@@ -37,11 +38,14 @@ function ActionButton({
   label,
   onClick,
   children,
+  pressed,
   ref,
 }: {
   label: string;
   onClick: () => void;
   children: React.ReactNode;
+  /** Set for toggle buttons (ratings): exposed as aria-pressed. */
+  pressed?: boolean;
   ref?: React.Ref<HTMLButtonElement>;
 }) {
   return (
@@ -49,6 +53,7 @@ function ActionButton({
       ref={ref}
       type="button"
       onClick={onClick}
+      aria-pressed={pressed}
       aria-label={label}
       title={label}
       className="flex size-8 items-center justify-center rounded-lg text-ink-secondary transition hover:bg-canvas-alt hover:text-ink"
@@ -145,6 +150,8 @@ interface MessageViewProps {
   canEdit?: boolean;
   /** Replace this user message's text, drop everything after it and regenerate. */
   onEdit?: (text: string) => void;
+  /** Rate an assistant answer; picking the current rating again clears it. */
+  onRate?: (rating: Rating) => void;
 }
 
 export function MessageView(props: MessageViewProps) {
@@ -214,8 +221,9 @@ function UserMessage({ message, dict, canEdit = false, onEdit }: MessageViewProp
   );
 }
 
-function AssistantMessage({ message, dict, streaming, canRegenerate, onRegenerate }: MessageViewProps) {
+function AssistantMessage({ message, dict, streaming, canRegenerate, onRegenerate, onRate }: MessageViewProps) {
   const uid = useId();
+  const rating = useFeedback(message.id);
   const [active, setActive] = useState<number | null>(null);
   const flash = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(flash.current), []);
@@ -287,8 +295,24 @@ function AssistantMessage({ message, dict, streaming, canRegenerate, onRegenerat
       {sources.length > 0 && !streaming && <Sources sources={sources} dict={dict} targetId={targetId} active={active} />}
 
       {!streaming && text && (
-        <div className="mt-2 flex gap-0.5 opacity-100 transition md:opacity-0 md:group-hover/message:opacity-100 md:group-focus-within/message:opacity-100">
+        <div
+          className={cn(
+            "mt-2 flex gap-0.5 opacity-100 transition",
+            // Hidden until hover/focus on desktop, unless a rating is set: keep the choice visible.
+            !rating && "md:opacity-0 md:group-hover/message:opacity-100 md:group-focus-within/message:opacity-100",
+          )}
+        >
           <CopyButton text={text} dict={dict} />
+          {onRate && (
+            <>
+              <ActionButton label={dict.feedbackUp} pressed={rating === "up"} onClick={() => onRate("up")}>
+                <ThumbUpIcon filled={rating === "up"} />
+              </ActionButton>
+              <ActionButton label={dict.feedbackDown} pressed={rating === "down"} onClick={() => onRate("down")}>
+                <ThumbDownIcon filled={rating === "down"} />
+              </ActionButton>
+            </>
+          )}
           {canRegenerate && (
             <ActionButton label={dict.regenerate} onClick={onRegenerate}>
               <RefreshIcon />

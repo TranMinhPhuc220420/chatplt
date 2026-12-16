@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import type { ComponentType } from "react";
+import { AskAbout } from "@/components/AskAbout";
 import { GlassNav } from "@/components/glass/GlassNav";
 import { GlassCard } from "@/components/liquid-glass/glass-card";
 import { Reveal } from "@/components/motion/Reveal";
@@ -110,6 +111,7 @@ export default async function CaseStudyPage({ params }: PageProps<"/[lang]/proje
             <article>
               <Body />
             </article>
+            <AskAbout lang={lang} dict={dict.ask} kind="project" title={copy.title} className="mt-16" />
           </Reveal>
         </section>
 
