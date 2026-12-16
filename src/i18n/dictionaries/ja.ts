@@ -233,6 +233,30 @@ const ja: Dictionary = {
       career: { label: "キャリア", blurb: "メンタリング、フリーランス、日本のチームとの仕事。" },
     },
   },
+  askAssistant: {
+    title: "アシスタントに質問",
+    suggestionsLabel: "質問の例",
+    project: {
+      body: "このプロジェクトについて気になることはありますか？アシスタントがサイト内の実績と記事をもとに、出典付きで答えます。",
+      button: "このプロジェクトについて質問する",
+      prompt: "「{title}」のプロジェクトについて教えてください。",
+      questions: [
+        "「{title}」はどんな課題を、誰のために解決しましたか？",
+        "「{title}」はどのように作られ、なぜその技術を選びましたか？",
+        "「{title}」の成果は何で、どのように測定しましたか？",
+      ],
+    },
+    post: {
+      body: "この記事について気になることはありますか？アシスタントがサイト内の記事と実績をもとに、出典付きで答えます。",
+      button: "この記事について質問する",
+      prompt: "記事「{title}」の要点を箇条書きでまとめてください。",
+      questions: [
+        "「{title}」の重要なポイントは何ですか？",
+        "「{title}」の内容を自分のプロジェクトにどう活かせますか？",
+        "「{title}」ではどんなトレードオフが議論されていますか？",
+      ],
+    },
+  },
   chat: {
     title: "チャット",
     newChat: "新しいチャット",
@@ -274,6 +298,9 @@ const ja: Dictionary = {
     copied: "コピーしました",
     copyCode: "コードをコピー",
     regenerate: "再生成",
+    goodResponse: "良い回答",
+    badResponse: "良くない回答",
+    feedbackThanks: "フィードバックありがとうございます",
     error: "応答の生成中にエラーが発生しました。",
     retry: "再試行",
     scrollToBottom: "最新のメッセージへ移動",

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import type { ComponentType } from "react";
+import { AskAssistant } from "@/components/chat/AskAssistant";
 import { GlassNav } from "@/components/glass/GlassNav";
 import { GlassCard } from "@/components/liquid-glass/glass-card";
 import { Reveal } from "@/components/motion/Reveal";
@@ -106,11 +107,15 @@ export default async function CaseStudyPage({ params }: PageProps<"/[lang]/proje
           </dl>
 
           {/* Story */}
-          <Reveal className="mx-auto max-w-[692px] px-6 pb-32">
+          <Reveal className="mx-auto max-w-[692px] px-6 pb-16">
             <article>
               <Body />
             </article>
           </Reveal>
+
+          <div className="mx-auto max-w-[692px] px-6 pb-32">
+            <AskAssistant lang={lang} dict={dict.askAssistant} kind="project" title={copy.title} />
+          </div>
         </section>
 
         {/* Next project + CTA */}

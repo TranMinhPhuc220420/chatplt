@@ -22,6 +22,9 @@ export type ChatDataParts = {
 
 export type ChatMessage = UIMessage<ChatMetadata, ChatDataParts>;
 
+/** A reader's verdict on one assistant answer (👍 / 👎). */
+export type FeedbackRating = "up" | "down";
+
 export interface Conversation {
   id: string;
   title: string;
