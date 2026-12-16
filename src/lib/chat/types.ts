@@ -18,6 +18,18 @@ export type ChatDataParts = {
     query: string;
     count?: number;
   };
+  /**
+   * Files from the last message the backend skipped (it answered without them).
+   * Sent only when there are any. `reason` is a stable code for the UI to translate.
+   * Contract: chatplt-backend README › "When attached files were skipped".
+   */
+  attachments: {
+    skipped: {
+      filename: string;
+      mediaType: string;
+      reason: "too_large" | "total_too_large" | "unsupported_type" | "not_inline" | "unreadable" | "text_limit";
+    }[];
+  };
 };
 
 export type ChatMessage = UIMessage<ChatMetadata, ChatDataParts>;

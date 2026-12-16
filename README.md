@@ -104,7 +104,7 @@ The form is a Server Action (`src/lib/actions/contact.ts`) with `useActionState`
 
 ## Chat (RAG frontend)
 
-`/[lang]/chat` is a ChatGPT/Claude-style chat UI, built as the frontend for an LLM + RAG backend. Until that backend exists, it talks to a **mock** route (`src/app/api/chat/route.ts`) that streams a fake retrieval step, sources and a Markdown answer. You don't need any API keys to run it.
+`/[lang]/chat` is a ChatGPT/Claude-style chat UI for an LLM + RAG backend that answers questions about the site owner from the blog and case studies. On Cloudflare, `/api/chat` (`src/app/api/chat/route.ts`) proxies to the [chatplt-backend](https://github.com/TranMinhPhuc220420/chatplt-backend) Worker. Everywhere else (`next dev`, e2e tests) it serves a **mock** that streams a fake retrieval step, sources and a Markdown answer, so you don't need any API keys to run it.
 
 **What's in the UI**
 
@@ -135,7 +135,7 @@ The form is a Server Action (`src/lib/actions/contact.ts`) with `useActionState`
   | / | Focus the message box (when not typing in another field) |
   | Esc | Stop generating (not while a dialog, menu or the drawer has it) |
   | ⌘/Ctrl + / | Show the shortcuts |
-- **Model picker:** Claude / Gemini / GPT. The choice is remembered and sent as `model` with every request.
+- **Model picker:** Claude / Gemini / GPT, limited to `NEXT_PUBLIC_CHAT_MODELS` when set (e.g. `gemini`). The choice is remembered and sent as `model` with every request; a remembered model that is no longer offered resets to the first one.
 - **Theming and i18n:** EN/JA, dark mode, `noindex`.
 
 **Architecture**
@@ -154,9 +154,21 @@ The form is a Server Action (`src/lib/actions/contact.ts`) with `useActionState`
 
 ### Connecting a real backend
 
-The client uses the [AI SDK UI message stream protocol](https://ai-sdk.dev/docs/ai-sdk-ui/stream-protocol), which is plain SSE, so the backend can be anything. You have two options:
+The client uses the [AI SDK UI message stream protocol](https://ai-sdk.dev/docs/ai-sdk-ui/stream-protocol), which is plain SSE, so the backend can be anything.
 
-1. **Next.js route:** replace the mock in `app/api/chat/route.ts`. Retrieve, then `streamText(...)` and merge it into the same `createUIMessageStream` (see the AI SDK docs).
+**The default: `chatplt-backend` on Cloudflare.** Deploy [chatplt-backend](https://github.com/TranMinhPhuc220420/chatplt-backend) (its README covers Supabase, ingest and secrets), then deploy this site. `wrangler.jsonc` binds it as `CHAT_BACKEND`, and `/api/chat` then:
+
+- validates the body, replaces `file` parts in all but the last user message with `[attached: name]` (the client resends every attachment each turn),
+- forwards the visitor IP from `cf-connecting-ip` as `x-client-ip` (the backend rate-limits on a salted hash of it),
+- streams the backend's response through unchanged, and turns a JSON error from it (`rate_limited`, `payload_too_large`, …) into a stream `error` so the UI shows its error state.
+
+A deployment on Cloudflare **without** the binding answers with a stream `error` (`internal_error`) and logs `[chat] CHAT_BACKEND binding is missing`, so a misconfigured production never shows mock answers to visitors. PR previews set `CHAT_MOCK=1` (`wrangler.jsonc` › `previews.vars`), so a preview without the binding serves the mock. The backend may also send a `data-attachments` part, `{ skipped: [{ filename, mediaType, reason }] }`, listing files it answered without (`reason`: `too_large`, `total_too_large`, `unsupported_type`, `not_inline`, `unreadable`, `text_limit`); its type is in `src/lib/chat/types.ts`.
+
+Set the build variable `NEXT_PUBLIC_CHAT_MODELS` to the backend's `ENABLED_MODELS` (`gemini` on the free tier) so the picker only offers models that work. Off Cloudflare (`next dev`, the standalone server used by e2e), the mock answers.
+
+Other options:
+
+1. **Next.js route:** replace the proxy in `app/api/chat/route.ts`. Retrieve, then `streamText(...)` and merge it into the same `createUIMessageStream` (see the AI SDK docs).
 2. **FastAPI (or any server):** set `NEXT_PUBLIC_CHAT_API_URL=https://rag.example.com/api/chat` and enable CORS for the site origin.
 
 **Request** (`POST`, JSON):
