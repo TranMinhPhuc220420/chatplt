@@ -1,15 +1,16 @@
 import { createUIMessageStream, createUIMessageStreamResponse } from "ai";
 import { z } from "zod";
-import { resolveChatBackend, stripOldAttachments, type ChatBackend } from "@/lib/chat/backend";
+import { getChatMode, stripOldAttachments, type ChatBackend } from "@/lib/chat/backend";
 import { chatModels, defaultChatModel, isChatModel } from "@/lib/chat/models";
 import type { ChatMessage } from "@/lib/chat/types";
 
 /**
  * Chat endpoint. On Cloudflare, requests are proxied through the `CHAT_BACKEND`
  * Service Binding to the `chatplt-backend` RAG Worker, which streams the AI SDK
- * UI message stream; a deployment without the binding returns an error unless
- * CHAT_MOCK=1. Off Cloudflare (local dev, e2e) a MOCK pipeline streams the same
- * events. See README › Chat.
+ * UI message stream. Without a Cloudflare context (local dev, e2e) or with
+ * `CHAT_MOCK=1`, a MOCK pipeline streams the same events. On Cloudflare without
+ * the binding it fails closed with `internal_error` (see `resolveChatMode`).
+ * See README › Chat.
  */
 
 const bodySchema = z.object({
@@ -161,17 +162,16 @@ export async function POST(req: Request) {
     return Response.json({ error: "Invalid request body" }, { status: 400 });
   }
 
-  const target = resolveChatBackend();
-  const requestedModel = isChatModel(body.model) ? body.model : defaultChatModel;
-  if (target.kind === "backend") return proxyToBackend(target.backend, req, body, requestedModel);
-  if (target.kind === "missing") {
-    // Real visitors must never get mock answers: fail loudly so the misconfiguration shows up.
-    console.error("[chat] CHAT_BACKEND binding is missing; set it in wrangler.jsonc, or CHAT_MOCK=1 for a demo");
-    return errorStream("internal_error", requestedModel);
+  const model = isChatModel(body.model) ? body.model : defaultChatModel;
+  const mode = getChatMode();
+  if (mode.kind === "backend") return proxyToBackend(mode.backend, req, body, model);
+  if (mode.kind === "misconfigured") {
+    // Never fall back to fake answers in production: a missing binding is a deploy error.
+    console.error("[chat] CHAT_BACKEND service binding is missing; set it in wrangler.jsonc or CHAT_MOCK=1 for a mock");
+    return errorStream("internal_error", model);
   }
 
   const messages = body.messages as unknown as ChatMessage[];
-  const model = isChatModel(body.model) ? body.model : defaultChatModel;
   const ja = body.locale === "ja";
   const question = lastUserText(messages);
   const signal = req.signal;

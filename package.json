@@ -8,6 +8,7 @@
     "start": "next start",
     "lint": "eslint",
     "test:e2e": "playwright test",
+    "test:unit": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test \"src/**/*.test.ts\"",
     "typecheck": "next typegen && tsc --noEmit",
     "start:standalone": "node scripts/start-standalone.mjs",
     "preview": "opennextjs-cloudflare build && opennextjs-cloudflare preview",

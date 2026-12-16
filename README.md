@@ -16,6 +16,7 @@ npm run build                # production build (output: standalone)
 npm run start:standalone     # serve the build the way Docker/Cloud Run does
 npm run lint && npm run typecheck
 npm run test:e2e             # Playwright, against the production build
+npm run test:unit            # node --test unit tests (src/**/*.test.ts)
 ```
 
 Glass draws with WebGL2 in every current browser. On first load, glass buttons and links stay hidden until their first frame and then fade in as glass (`GlassGate`, at most 1.5 s); cards and controls mounted later cross-fade from their CSS look instead. Without WebGL2 each component keeps its plain CSS look.
@@ -156,11 +157,21 @@ The client uses the [AI SDK UI message stream protocol](https://ai-sdk.dev/docs/
 
 - validates the body, replaces `file` parts in all but the last user message with `[attached: name]` (the client resends every attachment each turn),
 - forwards the visitor IP from `cf-connecting-ip` as `x-client-ip` (the backend rate-limits on a salted hash of it),
-- streams the backend's response through unchanged, and turns a JSON error from it (`rate_limited`, `payload_too_large`, …) into a stream `error` so the UI shows its error state.
+- streams the backend's response through unchanged, and turns a JSON error from it (`rate_limited`, `payload_too_large`, …) into a stream `error` so the UI shows its error state,
+- passes the request's abort signal on, so **Stop** cancels the backend's LLM call (`enable_request_signal` in `wrangler.jsonc`).
 
-A deployment on Cloudflare **without** the binding answers with a stream `error` (`internal_error`) and logs `[chat] CHAT_BACKEND binding is missing`, so a misconfigured production never shows mock answers to visitors. PR previews set `CHAT_MOCK=1` (`wrangler.jsonc` › `previews.vars`), so a preview without the binding serves the mock. The backend may also send a `data-attachments` part, `{ skipped: [{ filename, mediaType, reason }] }`, listing files it answered without (`reason`: `too_large`, `total_too_large`, `unsupported_type`, `not_inline`, `unreadable`, `text_limit`); its type is in `src/lib/chat/types.ts`.
+Set the build variable `NEXT_PUBLIC_CHAT_MODELS` to the backend's `ENABLED_MODELS` (`gemini` on the free tier) so the picker only offers models that work.
 
-Set the build variable `NEXT_PUBLIC_CHAT_MODELS` to the backend's `ENABLED_MODELS` (`gemini` on the free tier) so the picker only offers models that work. Off Cloudflare (`next dev`, the standalone server used by e2e), the mock answers.
+Which answer `/api/chat` gives (`src/lib/chat/mode.ts`):
+
+| Where | Answer |
+|---|---|
+| Cloudflare, `CHAT_BACKEND` bound | the backend |
+| Cloudflare, no binding | stream `error` `internal_error` and a `console.error` (fails closed: production never shows fake answers) |
+| No Cloudflare context (`next dev`, the standalone server used by e2e) | the mock |
+| `CHAT_MOCK=1` anywhere | the mock. Set for PR previews in `wrangler.jsonc` (their URLs are public and would spend the production backend's quota); set it for `npm run preview` without the backend running |
+
+The backend may also send a `data-attachments` part listing files it skipped, with a reason (`too_large`, `unreadable`, `not_inline`, …); see `ChatDataParts` in `src/lib/chat/types.ts`.
 
 Other options:
 
@@ -309,7 +320,7 @@ gcloud run deploy liquid-glass-landing \
   - contact validation and dry-run send
   - mobile menu and Escape
 - The e2e web server is `scripts/start-standalone.mjs`, the same standalone output the Docker image runs.
-- `.github/workflows/ci.yml` runs lint → typecheck → build → Playwright on every push and PR. The report is uploaded when a run fails.
+- `.github/workflows/ci.yml` runs lint → typecheck → unit tests → build → Playwright on every push and PR. The report is uploaded when a run fails.
 
 ## Project layout
 

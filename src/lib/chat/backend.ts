@@ -1,4 +1,5 @@
 import { getCloudflareContext } from "@opennextjs/cloudflare";
+import { resolveChatMode, type ChatMode } from "./mode";
 import type { ChatMessage } from "./types";
 
 /** The `chatplt-backend` Worker, reached through a Service Binding (see wrangler.jsonc). */
@@ -7,34 +8,22 @@ export type ChatBackend = { fetch(input: Request | string, init?: RequestInit): 
 declare global {
   interface CloudflareEnv {
     CHAT_BACKEND?: ChatBackend;
-    /** "1" lets a deployment without the binding (e.g. a PR preview) serve the mock. */
+    /** "1" serves the mock even on Cloudflare (PR previews, `npm run preview`). */
     CHAT_MOCK?: string;
   }
 }
 
-export type ChatBackendResolution =
-  | { kind: "backend"; backend: ChatBackend }
-  | { kind: "mock" }
-  /** Running on Cloudflare but the binding is missing: a misconfiguration, never mock real visitors. */
-  | { kind: "missing" };
-
-/**
- * Decides where /api/chat answers from:
- * - no Cloudflare context (`next dev`, the standalone server used by e2e) → the mock;
- * - Cloudflare with the CHAT_BACKEND binding → the backend;
- * - Cloudflare without it → the mock only when CHAT_MOCK=1, otherwise "missing" (an error).
- */
-export function resolveChatBackend(): ChatBackendResolution {
-  let env: CloudflareEnv;
+/** How /api/chat answers here: the backend, the mock, or an error (see `resolveChatMode`). */
+export function getChatMode(): ChatMode<ChatBackend> {
+  let cloudflareEnv: CloudflareEnv | null = null;
   try {
     // Sync mode only reads the context the Worker entry sets. Async mode would
     // start a local wrangler proxy when running on Node, which the mock path must not need.
-    env = getCloudflareContext().env;
+    cloudflareEnv = getCloudflareContext().env;
   } catch {
-    return { kind: "mock" };
+    // No Cloudflare context: `next dev` or the standalone server used by e2e tests.
   }
-  if (env.CHAT_BACKEND) return { kind: "backend", backend: env.CHAT_BACKEND };
-  return env.CHAT_MOCK === "1" ? { kind: "mock" } : { kind: "missing" };
+  return resolveChatMode({ cloudflareEnv, processMock: process.env.CHAT_MOCK });
 }
 
 /**
