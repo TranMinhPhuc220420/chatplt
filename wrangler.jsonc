@@ -32,6 +32,16 @@
       "service": "chatplt-backend"
     }
   ],
+  // Accounts (src/lib/auth/users.ts). Schema: migrations/, applied with
+  //   npx wrangler d1 migrations apply chatplt-users --remote
+  "d1_databases": [
+    {
+      "binding": "AUTH_DB",
+      "database_name": "chatplt-users",
+      "database_id": "f8da1a41-68cf-4946-8d1b-fb583784a9d0",
+      "migrations_dir": "migrations"
+    }
+  ],
   "observability": {
     "enabled": true
   },
@@ -39,11 +49,18 @@
   // Service bindings (WORKER_SELF_REFERENCE above) have limitations in previews:
   // https://developers.cloudflare.com/workers/previews/limitations/
   "previews": {
+    // Previews never touch production accounts: they share a staging database.
+    // Migrate it with
+    //   npx wrangler d1 migrations apply chatplt-users-preview --remote --config wrangler.preview-migrations.jsonc
+    // AUTH_SECRET is a secret: `npx wrangler preview base-config secret put AUTH_SECRET`.
+    "d1_databases": [
+      {
+        "binding": "AUTH_DB",
+        "database_name": "chatplt-users-preview",
+        "database_id": "e4b7be16-4966-4833-a8ca-1a50bbbe651a"
+      }
+    ],
     "vars": {
-      // Previews keep accounts in memory (src/lib/auth/users.ts), so sign-up works
-      // on a PR preview. Production stays off until a real user store exists.
-      // AUTH_SECRET is a secret: `npx wrangler preview base-config secret put AUTH_SECRET`.
-      "AUTH_DEMO": "1",
       // Preview URLs are public and their service bindings reach the production
       // backend, so PR previews would spend its rate limit and LLM budget. Mock instead.
       "CHAT_MOCK": "1"

@@ -1,4 +1,5 @@
 import "server-only";
+import { getCloudflareContext } from "@opennextjs/cloudflare";
 
 export interface User {
   id: string;
@@ -9,8 +10,9 @@ export interface User {
 }
 
 /**
- * Where accounts live. Swap `memoryStore` for a real database (Cloud SQL,
- * Firestore, D1, Supabase…) by implementing this interface.
+ * Where accounts live: D1 on Cloudflare (`d1Store`), memory in development and
+ * demos (`memoryStore`). Another database (Cloud SQL, Firestore, Supabase…) is
+ * one more implementation of this interface.
  */
 export interface UserStore {
   findByEmail(email: string): Promise<User | null>;
@@ -41,15 +43,82 @@ const memoryStore: UserStore = {
   },
 };
 
-/**
- * The configured store, or `null` when none is. The memory store is used in
- * development, and in production only when AUTH_DEMO=1 opts in to it.
- */
-export function userStore(): UserStore | null {
-  return usesDemoStore() ? memoryStore : null;
+/** The slice of Cloudflare's `D1Database` this file uses (no global Workers types). */
+interface D1 {
+  prepare(sql: string): {
+    bind(...values: unknown[]): { first<T>(): Promise<T | null> };
+  };
 }
 
-/** Whether accounts live in memory (development, or AUTH_DEMO=1), read per request. */
-export function usesDemoStore(): boolean {
-  return process.env.NODE_ENV !== "production" || process.env.AUTH_DEMO === "1";
+interface UserRow {
+  id: string;
+  name: string;
+  email: string;
+  password_hash: string;
+  created_at: number;
+}
+
+const fromRow = (row: UserRow): User => ({
+  id: row.id,
+  name: row.name,
+  email: row.email,
+  passwordHash: row.password_hash,
+  createdAt: row.created_at,
+});
+
+const COLUMNS = "id, name, email, password_hash, created_at";
+
+/** Accounts in Cloudflare D1 (schema: migrations/0001_users.sql). Emails arrive lowercased. */
+function d1Store(db: D1): UserStore {
+  return {
+    async findByEmail(email) {
+      const row = await db.prepare(`SELECT ${COLUMNS} FROM users WHERE email = ?`).bind(email).first<UserRow>();
+      return row && fromRow(row);
+    },
+    async create(input) {
+      // One statement, so two sign-ups racing for an email can't both win:
+      // the UNIQUE index turns the loser into "no row returned".
+      const row = await db
+        .prepare(
+          `INSERT INTO users (${COLUMNS}) VALUES (?, ?, ?, ?, ?)
+           ON CONFLICT (email) DO NOTHING RETURNING ${COLUMNS}`,
+        )
+        .bind(crypto.randomUUID(), input.name, input.email, input.passwordHash, Date.now())
+        .first<UserRow>();
+      return row && fromRow(row);
+    },
+  };
+}
+
+/**
+ * The `AUTH_DB` binding when running on Workers (production: chatplt-users;
+ * previews: chatplt-users-preview, see wrangler.jsonc). Elsewhere (`next dev`,
+ * the standalone server, Docker) there is no Cloudflare context: `undefined`.
+ */
+function authDb(): D1 | undefined {
+  try {
+    return (getCloudflareContext().env as { AUTH_DB?: D1 }).AUTH_DB;
+  } catch {
+    return undefined;
+  }
+}
+
+export type StoreKind = "d1" | "memory";
+
+/**
+ * Which store serves this request: D1 whenever it is bound; otherwise memory in
+ * development, or in production when AUTH_DEMO=1 opts in to it; else none.
+ * Read per request: env is runtime data.
+ */
+export function storeKind(): StoreKind | null {
+  if (authDb()) return "d1";
+  if (process.env.NODE_ENV !== "production" || process.env.AUTH_DEMO === "1") return "memory";
+  return null;
+}
+
+/** The configured store, or `null` when none is. */
+export function userStore(): UserStore | null {
+  const db = authDb();
+  if (db) return d1Store(db);
+  return storeKind() === "memory" ? memoryStore : null;
 }
