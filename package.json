@@ -8,6 +8,7 @@
     "start": "next start",
     "lint": "eslint",
     "test:e2e": "playwright test",
+    "check:site": "node scripts/check-site.mjs",
     "test:unit": "node --test \"tests/unit/**/*.test.ts\"",
     "typecheck": "next typegen && tsc --noEmit",
     "start:standalone": "node scripts/start-standalone.mjs",

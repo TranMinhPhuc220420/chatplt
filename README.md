@@ -16,6 +16,8 @@ npm run build                # production build (output: standalone)
 npm run start:standalone     # serve the build the way Docker/Cloud Run does
 npm run lint && npm run typecheck
 npm run test:e2e             # Playwright, against the production build
+npm run test:unit            # node --test on pure helpers (Node 22.18+)
+npm run check:site           # exit 1 while src/content/site.ts has placeholders
 ```
 
 Glass draws with WebGL2 in every current browser. On first load, glass buttons and links stay hidden until their first frame and then fade in as glass (`GlassGate`, at most 1.5 s); cards and controls mounted later cross-fade from their CSS look instead. Without WebGL2 each component keeps its plain CSS look.
@@ -29,10 +31,10 @@ Glass draws with WebGL2 in every current browser. On first load, glass buttons a
 | Case study bodies | `src/content/projects/<slug>.<lang>.mdx` |
 | Blog posts: metadata (slug, date, category, reading time, cover, title/summary per locale) | `src/content/blog.ts` |
 | Blog post bodies | `src/content/blog/<slug>.<lang>.mdx` |
-| Public URL (canonical, sitemap, OG) | `NEXT_PUBLIC_SITE_URL` |
+| Public URL (canonical, sitemap, OG) | `PRODUCTION_URL` in `src/content/site.ts`; `NEXT_PUBLIC_SITE_URL` overrides it. Without either, a production build would use the placeholder; `next dev` uses localhost (`src/content/site-url.ts`) |
 | Privacy policy and terms (plain-language starting point, not legal advice: review before launch); bump the date when either changes | `legal` in each dictionary, `src/content/legal.ts` |
 
-The projects, metrics, case studies and blog posts are **placeholders**. Replace them before publishing.
+The projects, metrics, case studies and blog posts are **placeholders**. Replace them before publishing. Every production build prints a warning while `site.ts` still has template values ("Your Name", `example.com`, bare social links); set `SITE_CHECK=strict` (for example as a Workers Builds variable on `main`) to fail the build instead, and run `npm run check:site` before a RAG ingest.
 
 ## Features
 
@@ -296,8 +298,10 @@ gcloud run deploy liquid-glass-landing \
   - theme persistence
   - contact validation and dry-run send
   - mobile menu and Escape
+- `e2e/seo.spec.ts` checks that sitemap, robots, RSS, canonical, hreflang and og tags never point at localhost (the e2e build sets no `NEXT_PUBLIC_SITE_URL`).
+- `tests/unit/*.test.ts` (`npm run test:unit`, Node's built-in runner, no extra dependency) cover the pure helpers: site URL resolution, the placeholder check, client IP extraction.
 - The e2e web server is `scripts/start-standalone.mjs`, the same standalone output the Docker image runs.
-- `.github/workflows/ci.yml` runs lint → typecheck → build → Playwright on every push and PR. The report is uploaded when a run fails.
+- `.github/workflows/ci.yml` runs lint → typecheck → unit tests → build → Playwright on every push and PR. The report is uploaded when a run fails.
 
 ## Project layout
 
