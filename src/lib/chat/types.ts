@@ -9,7 +9,7 @@ export interface ChatMetadata {
 /**
  * Custom `data-*` parts. `retrieval` reports the RAG search step; the backend
  * writes it twice with the same id ("searching" → "done") and the client
- * reconciles it in place.
+ * reconciles it in place. `attachments` lists skipped files (chatplt-backend).
  */
 // A type alias (not an interface) so it satisfies AI SDK's `UIDataTypes` index signature.
 export type ChatDataParts = {
@@ -17,6 +17,17 @@ export type ChatDataParts = {
     status: "searching" | "done";
     query: string;
     count?: number;
+  };
+  /**
+   * Files from the latest message the backend did not read, sent before the
+   * answer. Not rendered yet.
+   */
+  attachments: {
+    skipped: {
+      filename: string;
+      mediaType: string;
+      reason: "too_large" | "total_too_large" | "unsupported_type" | "not_inline" | "unreadable" | "text_limit";
+    }[];
   };
 };
 

@@ -1,4 +1,5 @@
 import { getCloudflareContext } from "@opennextjs/cloudflare";
+import { resolveChatMode, type ChatMode } from "./mode";
 import type { ChatMessage } from "./types";
 
 /** The `chatplt-backend` Worker, reached through a Service Binding (see wrangler.jsonc). */
@@ -7,22 +8,22 @@ export type ChatBackend = { fetch(input: Request | string, init?: RequestInit): 
 declare global {
   interface CloudflareEnv {
     CHAT_BACKEND?: ChatBackend;
+    /** "1" serves the mock even on Cloudflare (PR previews, `npm run preview`). */
+    CHAT_MOCK?: string;
   }
 }
 
-/**
- * Returns the RAG backend binding, or null when it isn't configured or there is
- * no Cloudflare context (`next dev`, the standalone server used by e2e tests).
- */
-export function getChatBackend(): ChatBackend | null {
+/** How /api/chat answers here: the backend, the mock, or an error (see `resolveChatMode`). */
+export function getChatMode(): ChatMode<ChatBackend> {
+  let cloudflareEnv: CloudflareEnv | null = null;
   try {
     // Sync mode only reads the context the Worker entry sets. Async mode would
     // start a local wrangler proxy when running on Node, which the mock path must not need.
-    const { env } = getCloudflareContext();
-    return env.CHAT_BACKEND ?? null;
+    cloudflareEnv = getCloudflareContext().env;
   } catch {
-    return null;
+    // No Cloudflare context: `next dev` or the standalone server used by e2e tests.
   }
+  return resolveChatMode({ cloudflareEnv, processMock: process.env.CHAT_MOCK });
 }
 
 /**

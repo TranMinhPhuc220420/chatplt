@@ -8,7 +8,11 @@
     // Node.js APIs for Next.js, Resend, negotiator, ...
     "nodejs_compat",
     // fetch() may only reach public hosts (OG image font, Resend API).
-    "global_fetch_strictly_public"
+    "global_fetch_strictly_public",
+    // request.signal aborts when the browser disconnects, so the chat Stop button
+    // cancels the fetch to CHAT_BACKEND and with it the LLM call. Default from
+    // compatibility_date 2026-11-17; remove this flag when the date is moved past it.
+    "enable_request_signal"
   ],
   "assets": {
     "directory": ".open-next/assets",
@@ -22,7 +26,8 @@
     },
     {
       // RAG chat backend (github.com/TranMinhPhuc220420/chatplt-backend). It has no
-      // public URL; /api/chat proxies to it. Without it, /api/chat serves the mock.
+      // public URL; /api/chat proxies to it. Without it, /api/chat fails closed with
+      // internal_error (set CHAT_MOCK=1 for the mock).
       "binding": "CHAT_BACKEND",
       "service": "chatplt-backend"
     }
@@ -38,7 +43,10 @@
       // Previews keep accounts in memory (src/lib/auth/users.ts), so sign-up works
       // on a PR preview. Production stays off until a real user store exists.
       // AUTH_SECRET is a secret: `npx wrangler preview base-config secret put AUTH_SECRET`.
-      "AUTH_DEMO": "1"
+      "AUTH_DEMO": "1",
+      // Preview URLs are public and their service bindings reach the production
+      // backend, so PR previews would spend its rate limit and LLM budget. Mock instead.
+      "CHAT_MOCK": "1"
     }
   }
 }
