@@ -5,6 +5,7 @@ import { PostCard } from "@/components/blog/PostCard";
 import { ReadingProgress } from "@/components/blog/ReadingProgress";
 import { ShareBar } from "@/components/blog/ShareBar";
 import { TableOfContents } from "@/components/blog/TableOfContents";
+import { AskAssistant } from "@/components/chat/AskAssistant";
 import { GlassButton } from "@/components/glass/GlassButton";
 import { GlassNav } from "@/components/glass/GlassNav";
 import { GlassCard } from "@/components/liquid-glass/glass-card";
@@ -217,6 +218,7 @@ export default async function BlogPostPage({ params }: PageProps<"/[lang]/blog/[
                 </div>
               </div>
 
+              <AskAssistant lang={lang} dict={dict.askAssistant} kind="post" title={title} className="mt-12" />
               <AuthorCard lang={lang} dict={dict} />
               <PostNav lang={lang} dict={b} newer={newer} older={older} />
             </div>

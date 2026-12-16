@@ -16,6 +16,8 @@ npm run build                # production build (output: standalone)
 npm run start:standalone     # serve the build the way Docker/Cloud Run does
 npm run lint && npm run typecheck
 npm run test:e2e             # Playwright, against the production build
+npm run test:unit            # node --test on pure helpers (Node 22.18+)
+npm run check:site           # exit 1 while src/content/site.ts has placeholders
 ```
 
 Glass draws with WebGL2 in every current browser. On first load, glass buttons and links stay hidden until their first frame and then fade in as glass (`GlassGate`, at most 1.5 s); cards and controls mounted later cross-fade from their CSS look instead. Without WebGL2 each component keeps its plain CSS look.
@@ -29,10 +31,10 @@ Glass draws with WebGL2 in every current browser. On first load, glass buttons a
 | Case study bodies | `src/content/projects/<slug>.<lang>.mdx` |
 | Blog posts: metadata (slug, date, category, reading time, cover, title/summary per locale) | `src/content/blog.ts` |
 | Blog post bodies | `src/content/blog/<slug>.<lang>.mdx` |
-| Public URL (canonical, sitemap, OG) | `NEXT_PUBLIC_SITE_URL` |
+| Public URL (canonical, sitemap, OG) | `PRODUCTION_URL` in `src/content/site.ts`; `NEXT_PUBLIC_SITE_URL` overrides it. Without either, a production build would use the placeholder; `next dev` uses localhost (`src/content/site-url.ts`) |
 | Privacy policy and terms (plain-language starting point, not legal advice: review before launch); bump the date when either changes | `legal` in each dictionary, `src/content/legal.ts` |
 
-The projects, metrics, case studies and blog posts are **placeholders**. Replace them before publishing.
+The projects, metrics, case studies and blog posts are **placeholders**. Replace them before publishing. Every production build prints a warning while `site.ts` still has template values ("Your Name", `example.com`, bare social links); set `SITE_CHECK=strict` (for example as a Workers Builds variable on `main`) to fail the build instead, and run `npm run check:site` before a RAG ingest.
 
 ## Features
 
@@ -102,13 +104,14 @@ The form is a Server Action (`src/lib/actions/contact.ts`) with `useActionState`
 
 ## Chat (RAG frontend)
 
-`/[lang]/chat` is a ChatGPT/Claude-style chat UI, built as the frontend for an LLM + RAG backend. Until that backend exists, it talks to a **mock** route (`src/app/api/chat/route.ts`) that streams a fake retrieval step, sources and a Markdown answer. You don't need any API keys to run it.
+`/[lang]/chat` is a ChatGPT/Claude-style chat UI for an LLM + RAG backend that answers questions about the site owner from the blog and case studies. On Cloudflare, `/api/chat` (`src/app/api/chat/route.ts`) proxies to the [chatplt-backend](https://github.com/TranMinhPhuc220420/chatplt-backend) Worker. Everywhere else (`next dev`, e2e tests) it serves a **mock** that streams a fake retrieval step, sources and a Markdown answer, so you don't need any API keys to run it.
 
 **What's in the UI**
 
 - **Sidebar:** history grouped by Pinned / Today / Yesterday / Previous 7 days / Older, with search. Each chat's "…" menu can pin or unpin it, rename it, copy its link, export it as Markdown, or delete it (delete asks for confirmation in a dialog). Pins are stored with the history and never fall off its 100-chat cap. The open chat is kept scrolled into view, and opening an old chat doesn't move it to the top. On mobile the sidebar is a drawer; on desktop it can be collapsed.
 - **Header (desktop):** a "…" menu for the open chat (pin, copy link, export as Markdown) and the keyboard shortcuts. On phones the same actions are in the chat's sidebar menu.
 - **Export and links:** the Markdown export has the title, the date, each turn under "You" / "Assistant", attachment names and numbered sources. A copied link opens the chat on the same device only, since history is in localStorage.
+- **Ask about this page:** every case study and blog post ends with an "Ask the assistant" box: a button ("Ask about this project / article") and three suggested questions that name the page. Each is a plain link to `/[lang]/chat?q=…`; the chat types the question into the composer, focuses it and drops `q` from the URL, but never sends on its own (`src/components/chat/AskAssistant.tsx`, `src/lib/chat/prompt-link.ts`, copy in `askAssistant` of each dictionary). `q` is ignored on an open conversation and capped at 1000 characters.
 - **URLs:** `/chat` for a new chat, `/chat/<id>` once the first message is sent. Switching chats only changes the URL (History API), so the layout never remounts.
 - **Messages:**
   - Markdown with GFM (tables, task lists) and code blocks with a copy button. No raw HTML is rendered, so model output can't inject markup.
@@ -116,6 +119,7 @@ The form is a Server Action (`src/lib/actions/contact.ts`) with `useActionState`
   - A RAG status line ("Searching…" → "Searched 3 sources") and numbered source chips.
   - **Inline citations:** `[1]`, `[2]`… in an answer become small chips linked to the matching source chip (focus + highlight, named e.g. "Source 1: Product handbook"). Only numbers with a matching source are linked; code is left alone (`src/lib/chat/citations.ts`, a remark plugin).
   - Copy, regenerate, stop and error-with-retry.
+  - **👍 / 👎 on answers:** toggle buttons (`aria-pressed`); pressing the chosen one again takes the rating back. Ratings are stored with the conversation (dropped when an answer is regenerated away), fired as a `chat:feedback` window event, and handed to a `FeedbackAdapter` that is a no-op until the backend has `POST /feedback` (`src/lib/chat/feedback.ts`: call `setFeedbackAdapter`).
   - **Edit a sent message:** Edit opens it inline (Enter saves, Shift+Enter adds a newline, Esc cancels, IME-safe). Saving keeps its attachments, drops everything after it and regenerates (`sendMessage({ text, files, messageId })`).
   - **Scrolling:** the thread follows the stream only while you're at the bottom. Scrolling up (wheel, touch, keys) stops following at once; a "Scroll to latest" button appears, with a dot when new content arrived below.
 - **Composer:**
@@ -131,7 +135,7 @@ The form is a Server Action (`src/lib/actions/contact.ts`) with `useActionState`
   | / | Focus the message box (when not typing in another field) |
   | Esc | Stop generating (not while a dialog, menu or the drawer has it) |
   | ⌘/Ctrl + / | Show the shortcuts |
-- **Model picker:** Claude / Gemini / GPT. The choice is remembered and sent as `model` with every request.
+- **Model picker:** Claude / Gemini / GPT, limited to `NEXT_PUBLIC_CHAT_MODELS` when set (e.g. `gemini`). The choice is remembered and sent as `model` with every request; a remembered model that is no longer offered resets to the first one.
 - **Theming and i18n:** EN/JA, dark mode, `noindex`.
 
 **Architecture**
@@ -150,9 +154,21 @@ The form is a Server Action (`src/lib/actions/contact.ts`) with `useActionState`
 
 ### Connecting a real backend
 
-The client uses the [AI SDK UI message stream protocol](https://ai-sdk.dev/docs/ai-sdk-ui/stream-protocol), which is plain SSE, so the backend can be anything. You have two options:
+The client uses the [AI SDK UI message stream protocol](https://ai-sdk.dev/docs/ai-sdk-ui/stream-protocol), which is plain SSE, so the backend can be anything.
 
-1. **Next.js route:** replace the mock in `app/api/chat/route.ts`. Retrieve, then `streamText(...)` and merge it into the same `createUIMessageStream` (see the AI SDK docs).
+**The default: `chatplt-backend` on Cloudflare.** Deploy [chatplt-backend](https://github.com/TranMinhPhuc220420/chatplt-backend) (its README covers Supabase, ingest and secrets), then deploy this site. `wrangler.jsonc` binds it as `CHAT_BACKEND`, and `/api/chat` then:
+
+- validates the body, replaces `file` parts in all but the last user message with `[attached: name]` (the client resends every attachment each turn),
+- forwards the visitor IP from `cf-connecting-ip` as `x-client-ip` (the backend rate-limits on a salted hash of it),
+- streams the backend's response through unchanged, and turns a JSON error from it (`rate_limited`, `payload_too_large`, …) into a stream `error` so the UI shows its error state.
+
+A deployment on Cloudflare **without** the binding answers with a stream `error` (`internal_error`) and logs `[chat] CHAT_BACKEND binding is missing`, so a misconfigured production never shows mock answers to visitors. PR previews set `CHAT_MOCK=1` (`wrangler.jsonc` › `previews.vars`), so a preview without the binding serves the mock. The backend may also send a `data-attachments` part, `{ skipped: [{ filename, mediaType, reason }] }`, listing files it answered without (`reason`: `too_large`, `total_too_large`, `unsupported_type`, `not_inline`, `unreadable`, `text_limit`); its type is in `src/lib/chat/types.ts`.
+
+Set the build variable `NEXT_PUBLIC_CHAT_MODELS` to the backend's `ENABLED_MODELS` (`gemini` on the free tier) so the picker only offers models that work. Off Cloudflare (`next dev`, the standalone server used by e2e), the mock answers.
+
+Other options:
+
+1. **Next.js route:** replace the proxy in `app/api/chat/route.ts`. Retrieve, then `streamText(...)` and merge it into the same `createUIMessageStream` (see the AI SDK docs).
 2. **FastAPI (or any server):** set `NEXT_PUBLIC_CHAT_API_URL=https://rag.example.com/api/chat` and enable CORS for the site origin.
 
 **Request** (`POST`, JSON):
@@ -316,8 +332,12 @@ gcloud run deploy liquid-glass-landing \
   - theme persistence
   - contact validation and dry-run send
   - mobile menu and Escape
+- `e2e/feedback.spec.ts` covers 👍 / 👎: toggling, switching, persistence across reloads, the event payload, JA labels and regenerate dropping the rating.
+- `e2e/ask.spec.ts` covers the "Ask the assistant" box: button and suggested question → typed (not sent) in the composer, `q` removed from the URL, EN and JA, new chat clears it, open chats ignore it.
+- `e2e/seo.spec.ts` checks that sitemap, robots, RSS, canonical, hreflang and og tags never point at localhost (the e2e build sets no `NEXT_PUBLIC_SITE_URL`).
+- `tests/unit/*.test.ts` (`npm run test:unit`, Node's built-in runner, no extra dependency) cover the pure helpers: site URL resolution, the placeholder check, client IP extraction, chat prompt links, and feedback in the history store.
 - The e2e web server is `scripts/start-standalone.mjs`, the same standalone output the Docker image runs.
-- `.github/workflows/ci.yml` runs lint → typecheck → build → Playwright on every push and PR. The report is uploaded when a run fails.
+- `.github/workflows/ci.yml` runs lint → typecheck → unit tests → build → Playwright on every push and PR. The report is uploaded when a run fails.
 
 ## Project layout
 

@@ -6,9 +6,10 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { Locale } from "@/i18n/config";
 import type { Dictionary } from "@/i18n/dictionaries/en";
 import { cn } from "@/lib/cn";
+import { recordFeedback } from "@/lib/chat/feedback";
 import { chatApiUrl, type ChatModelId } from "@/lib/chat/models";
 import { conversations, titleFrom } from "@/lib/chat/store";
-import type { ChatMessage, ChatRequestBody } from "@/lib/chat/types";
+import type { ChatMessage, ChatRequestBody, FeedbackRating } from "@/lib/chat/types";
 import { GlassButton } from "@/components/liquid-glass/glass-button";
 import { Composer, type ComposerHandle } from "./Composer";
 import { GlassIconButton } from "./GlassIconButton";
@@ -25,6 +26,10 @@ interface ChatThreadProps {
   dict: ChatDict;
   model: ChatModelId;
   initialMessages: ChatMessage[];
+  /** Saved 👍 / 👎 per assistant message id (from the stored conversation). */
+  feedback?: Record<string, FeedbackRating>;
+  /** Text to type into the empty composer (from a `?q=` link); never sent on its own. */
+  prefill?: string | null;
   /** Called once, when the first message of a new conversation is sent. */
   onCreated: (id: string) => void;
 }
@@ -40,7 +45,7 @@ function firstUserText(messages: ChatMessage[]) {
   );
 }
 
-export function ChatThread({ id, lang, dict, model, initialMessages, onCreated }: ChatThreadProps) {
+export function ChatThread({ id, lang, dict, model, initialMessages, feedback, prefill, onCreated }: ChatThreadProps) {
   const transport = useMemo(() => new DefaultChatTransport<ChatMessage>({ api: chatApiUrl }), []);
   // Sent with every request (send, regenerate, retry) so model switches apply immediately.
   const requestBody: ChatRequestBody = { model, locale: lang };
@@ -155,6 +160,13 @@ export function ChatThread({ id, lang, dict, model, initialMessages, onCreated }
     if (!empty) composerRef.current?.focus();
   }, [empty]);
 
+  // Only into a new conversation: an open one keeps whatever the visitor typed.
+  useEffect(() => {
+    if (prefill && empty) composerRef.current?.setText(prefill);
+    // `empty` is left out on purpose: once the first message is sent, don't type the prefill again.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [prefill]);
+
   const submit = (text: string, files: FileUIPart[]) => {
     clearError();
     stick();
@@ -230,6 +242,16 @@ export function ChatThread({ id, lang, dict, model, initialMessages, onCreated }
                   onRegenerate={() => void regenerate({ messageId: message.id, body: requestBody })}
                   canEdit={!busy}
                   onEdit={(text) => editMessage(message, text)}
+                  feedback={feedback?.[message.id]}
+                  onFeedback={(rating) =>
+                    recordFeedback({
+                      conversationId: id,
+                      messageId: message.id,
+                      rating,
+                      model: message.metadata?.model,
+                      locale: lang,
+                    })
+                  }
                 />
               </li>
             );

@@ -8,7 +8,10 @@
     // Node.js APIs for Next.js, Resend, negotiator, ...
     "nodejs_compat",
     // fetch() may only reach public hosts (OG image font, Resend API).
-    "global_fetch_strictly_public"
+    "global_fetch_strictly_public",
+    // request.signal fires when the visitor disconnects (default only from 2026-11-17),
+    // so pressing Stop in the chat also cancels the call to chatplt-backend.
+    "enable_request_signal"
   ],
   "assets": {
     "directory": ".open-next/assets",
@@ -19,6 +22,12 @@
       // Lets the Worker call itself (used by OpenNext for some internal requests).
       "binding": "WORKER_SELF_REFERENCE",
       "service": "chatplt"
+    },
+    {
+      // RAG chat backend (github.com/TranMinhPhuc220420/chatplt-backend). It has no
+      // public URL; /api/chat proxies to it. Without it, /api/chat serves the mock.
+      "binding": "CHAT_BACKEND",
+      "service": "chatplt-backend"
     }
   ],
   // Accounts (src/lib/auth/users.ts). Schema: migrations/, applied with
@@ -48,6 +57,12 @@
         "database_name": "chatplt-users-preview",
         "database_id": "e4b7be16-4966-4833-a8ca-1a50bbbe651a"
       }
-    ]
+    ],
+    "vars": {
+      // Previews may not get the CHAT_BACKEND service binding
+      // (https://developers.cloudflare.com/workers/previews/limitations/); let them serve
+      // the mock chat instead of an error. Production never sets this.
+      "CHAT_MOCK": "1"
+    }
   }
 }

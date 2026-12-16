@@ -1,13 +1,15 @@
 import { createUIMessageStream, createUIMessageStreamResponse } from "ai";
 import { z } from "zod";
+import { resolveChatBackend, stripOldAttachments, type ChatBackend } from "@/lib/chat/backend";
 import { chatModels, defaultChatModel, isChatModel } from "@/lib/chat/models";
 import type { ChatMessage } from "@/lib/chat/types";
 
 /**
- * MOCK RAG endpoint. It speaks the AI SDK UI message stream protocol (SSE) so
- * the frontend works end-to-end before a real backend exists. Replace it with
- * a real pipeline (retrieve → generate) here, or point NEXT_PUBLIC_CHAT_API_URL
- * at a FastAPI service that emits the same events. See README › Chat.
+ * Chat endpoint. On Cloudflare, requests are proxied through the `CHAT_BACKEND`
+ * Service Binding to the `chatplt-backend` RAG Worker, which streams the AI SDK
+ * UI message stream; a deployment without the binding returns an error unless
+ * CHAT_MOCK=1. Off Cloudflare (local dev, e2e) a MOCK pipeline streams the same
+ * events. See README › Chat.
  */
 
 const bodySchema = z.object({
@@ -102,12 +104,70 @@ function sleep(ms: number, signal: AbortSignal) {
   });
 }
 
+const BACKEND_ERROR_CODES = new Set(["bad_request", "payload_too_large", "rate_limited", "internal_error"]);
+
+/** A one-message stream carrying only an error code, so useChat shows its error state. */
+function errorStream(code: string, model: string) {
+  return createUIMessageStreamResponse({
+    stream: createUIMessageStream<ChatMessage>({
+      execute({ writer }) {
+        writer.write({ type: "start", messageMetadata: { model, createdAt: Date.now() } });
+        writer.write({ type: "error", errorText: code });
+      },
+    }),
+  });
+}
+
+async function proxyToBackend(backend: ChatBackend, req: Request, body: z.infer<typeof bodySchema>, model: string) {
+  const headers = new Headers({ "content-type": "application/json" });
+  const ip = req.headers.get("cf-connecting-ip");
+  if (ip) headers.set("x-client-ip", ip);
+
+  let upstream: Response;
+  try {
+    upstream = await backend.fetch("https://chatplt-backend/chat", {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ ...body, messages: stripOldAttachments(body.messages as unknown as ChatMessage[]) }),
+      signal: req.signal,
+    });
+  } catch (error) {
+    if (req.signal.aborted) return new Response(null, { status: 499 });
+    console.error("[chat] backend unreachable:", error);
+    return errorStream("internal_error", model);
+  }
+
+  if (!upstream.ok) {
+    const payload = (await upstream.json().catch(() => null)) as { error?: unknown } | null;
+    const code = typeof payload?.error === "string" && BACKEND_ERROR_CODES.has(payload.error) ? payload.error : "internal_error";
+    return errorStream(code, model);
+  }
+
+  return new Response(upstream.body, {
+    status: upstream.status,
+    headers: {
+      "content-type": upstream.headers.get("content-type") ?? "text/event-stream",
+      "x-vercel-ai-ui-message-stream": upstream.headers.get("x-vercel-ai-ui-message-stream") ?? "v1",
+      "cache-control": "no-cache",
+    },
+  });
+}
+
 export async function POST(req: Request) {
   let body: z.infer<typeof bodySchema>;
   try {
     body = bodySchema.parse(await req.json());
   } catch {
     return Response.json({ error: "Invalid request body" }, { status: 400 });
+  }
+
+  const target = resolveChatBackend();
+  const requestedModel = isChatModel(body.model) ? body.model : defaultChatModel;
+  if (target.kind === "backend") return proxyToBackend(target.backend, req, body, requestedModel);
+  if (target.kind === "missing") {
+    // Real visitors must never get mock answers: fail loudly so the misconfiguration shows up.
+    console.error("[chat] CHAT_BACKEND binding is missing; set it in wrangler.jsonc, or CHAT_MOCK=1 for a demo");
+    return errorStream("internal_error", requestedModel);
   }
 
   const messages = body.messages as unknown as ChatMessage[];

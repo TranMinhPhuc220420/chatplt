@@ -235,6 +235,30 @@ const en = {
       career: { label: "Career", blurb: "Mentoring, freelancing and working with Japanese teams." },
     },
   },
+  askAssistant: {
+    title: "Ask the assistant",
+    suggestionsLabel: "Suggested questions",
+    project: {
+      body: "Curious about this project? The assistant answers from this site's case studies and articles, and cites them.",
+      button: "Ask about this project",
+      prompt: "Tell me about the “{title}” project.",
+      questions: [
+        "What problem did “{title}” solve, and for whom?",
+        "How was “{title}” built, and why that stack?",
+        "What results did “{title}” deliver, and how were they measured?",
+      ],
+    },
+    post: {
+      body: "Questions about this article? The assistant answers from this site's articles and case studies, and cites them.",
+      button: "Ask about this article",
+      prompt: "Summarize the article “{title}” in a few bullet points.",
+      questions: [
+        "What are the key takeaways of “{title}”?",
+        "How could I apply “{title}” to my own project?",
+        "What trade-offs does “{title}” discuss?",
+      ],
+    },
+  },
   chat: {
     title: "Chat",
     newChat: "New chat",
@@ -276,6 +300,9 @@ const en = {
     copied: "Copied",
     copyCode: "Copy code",
     regenerate: "Regenerate",
+    goodResponse: "Good response",
+    badResponse: "Bad response",
+    feedbackThanks: "Thanks for the feedback",
     error: "Something went wrong while generating a response.",
     retry: "Try again",
     scrollToBottom: "Scroll to latest message",

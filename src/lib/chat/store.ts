@@ -1,7 +1,7 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import type { ChatMessage, Conversation } from "./types";
+import type { ChatMessage, Conversation, FeedbackRating } from "./types";
 
 /**
  * Conversation history in localStorage. It is a stand-in until the backend
@@ -12,8 +12,19 @@ import type { ChatMessage, Conversation } from "./types";
 const STORAGE_KEY = "chat:conversations:v1";
 const MAX_CONVERSATIONS = 100;
 
-/** A stored conversation. `pinned` is optional, so entries saved before pins existed still read. */
-export type StoredConversation = Conversation & { pinned?: boolean };
+/**
+ * A stored conversation. Optional fields, so entries saved before they existed still read.
+ * `feedback` maps assistant message ids to the reader's 👍 / 👎.
+ */
+export type StoredConversation = Conversation & { pinned?: boolean; feedback?: Record<string, FeedbackRating> };
+
+/** Ratings whose message is still in the conversation (regenerating or editing replaces answers). */
+function keepFeedback(feedback: StoredConversation["feedback"], messages: ChatMessage[]) {
+  if (!feedback) return undefined;
+  const ids = new Set(messages.map((m) => m.id));
+  const kept = Object.entries(feedback).filter(([id]) => ids.has(id));
+  return kept.length > 0 ? Object.fromEntries(kept) : undefined;
+}
 
 type Listener = () => void;
 const listeners = new Set<Listener>();
@@ -91,7 +102,7 @@ export const conversations = {
     // to the top of the history as if it had just been used.
     if (existing && JSON.stringify(existing.messages) === JSON.stringify(stripped)) return;
     const next: StoredConversation = existing
-      ? { ...existing, messages: stripped, updatedAt: now }
+      ? { ...existing, messages: stripped, feedback: keepFeedback(existing.feedback, stripped), updatedAt: now }
       : { id, title: fallbackTitle, createdAt: now, updatedAt: now, messages: stripped };
     write([next, ...list.filter((c) => c.id !== id)]);
   },
@@ -104,6 +115,17 @@ export const conversations = {
   setPinned(id: string, pinned: boolean) {
     // Not a change to the chat itself: keep `updatedAt`, so it returns to its place when unpinned.
     write(read().map((c) => (c.id === id ? { ...c, pinned: pinned || undefined } : c)));
+  },
+  /** Rate an assistant answer, or clear its rating with `null`. Like pins, not a change to the chat: `updatedAt` stays. */
+  setFeedback(id: string, messageId: string, rating: FeedbackRating | null) {
+    const list = read();
+    const existing = list.find((c) => c.id === id);
+    if (!existing?.messages.some((m) => m.id === messageId && m.role === "assistant")) return;
+    const feedback = { ...existing.feedback };
+    if (rating) feedback[messageId] = rating;
+    else delete feedback[messageId];
+    const next = { ...existing, feedback: Object.keys(feedback).length > 0 ? feedback : undefined };
+    write(list.map((c) => (c.id === id ? next : c)));
   },
   remove(id: string) {
     write(read().filter((c) => c.id !== id));
