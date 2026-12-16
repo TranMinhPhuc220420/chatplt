@@ -24,6 +24,7 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm run typecheck
+      - run: npm run test:unit
 
   # One job per Playwright project. Runners have no GPU, so every glass frame is
   # drawn in software; one browser running the whole suite for 20+ minutes

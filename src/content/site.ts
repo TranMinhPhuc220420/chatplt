@@ -1,3 +1,13 @@
+import { resolveSiteUrl } from "./site-url.ts";
+
+/**
+ * Where the site lives in production. Every production build without
+ * `NEXT_PUBLIC_SITE_URL` uses it for canonical links, hreflang, the sitemap
+ * and OG images, so it must be the real domain (placeholder until then: the
+ * build warns, see site-check.ts).
+ */
+export const PRODUCTION_URL = "https://yourname.dev";
+
 /**
  * Language-independent site data: identity, links, and the structural data
  * of features and projects. All human-readable copy lives in the
@@ -9,8 +19,16 @@ export const site = {
   handle: "yourname",
   domainSuffix: ".dev",
   email: "hello@example.com",
-  /** Public URL, used for metadata, sitemap and OG image links. */
-  url: process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000",
+  /** Public URL, used for metadata, sitemap and OG image links (see site-url.ts). */
+  // Each variable is spelled out so Next can inline NEXT_PUBLIC_* and NODE_ENV.
+  url: resolveSiteUrl(
+    {
+      NEXT_PUBLIC_SITE_URL: process.env.NEXT_PUBLIC_SITE_URL,
+      VERCEL_PROJECT_PRODUCTION_URL: process.env.VERCEL_PROJECT_PRODUCTION_URL,
+      NODE_ENV: process.env.NODE_ENV,
+    },
+    PRODUCTION_URL,
+  ),
   socials: [
     { label: "GitHub", href: "https://github.com/" },
     { label: "LinkedIn", href: "https://www.linkedin.com/" },
