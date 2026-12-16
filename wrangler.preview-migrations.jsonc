@@ -1,0 +1,15 @@
+{
+  // Only for migrating the previews' staging database (see "previews" in wrangler.jsonc):
+  //   npx wrangler d1 migrations apply chatplt-users-preview --remote --config wrangler.preview-migrations.jsonc
+  // Keep database_name / database_id in step with previews.d1_databases there.
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "chatplt",
+  "d1_databases": [
+    {
+      "binding": "AUTH_DB",
+      "database_name": "chatplt-users-preview",
+      "database_id": "e4b7be16-4966-4833-a8ca-1a50bbbe651a",
+      "migrations_dir": "migrations"
+    }
+  ]
+}

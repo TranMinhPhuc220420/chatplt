@@ -51,7 +51,7 @@ function finish(formData: FormData): AuthState {
 function ready() {
   const store = userStore();
   if (!store || !sessionSecret()) {
-    console.error("[auth] no user store or AUTH_SECRET: set AUTH_SECRET, and AUTH_DEMO=1 or a real store");
+    console.error("[auth] no user store or AUTH_SECRET: set AUTH_SECRET, and bind AUTH_DB (D1) or set AUTH_DEMO=1");
     return null;
   }
   return store;

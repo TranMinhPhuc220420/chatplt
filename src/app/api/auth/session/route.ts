@@ -1,6 +1,6 @@
 import { connection } from "next/server";
 import { readSession } from "@/lib/auth/session";
-import { usesDemoStore } from "@/lib/auth/users";
+import { storeKind } from "@/lib/auth/users";
 
 /**
  * The signed-in user, for prerendered pages (chat, sign-in) that can't read
@@ -11,7 +11,7 @@ export async function GET() {
   await connection();
   const user = await readSession();
   return Response.json(
-    { user: user && { name: user.name, email: user.email }, demo: usesDemoStore() },
+    { user: user && { name: user.name, email: user.email }, demo: storeKind() === "memory" },
     { headers: { "cache-control": "private, no-store" } },
   );
 }

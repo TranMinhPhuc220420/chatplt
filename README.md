@@ -212,7 +212,7 @@ data: [DONE]
 | Schemas, error codes, password rules | `src/lib/auth/schema.ts` |
 | Session: HMAC-SHA256-signed, httpOnly cookie (Web Crypto, so it runs on Workers) | `src/lib/auth/session.ts` |
 | Password hashing: PBKDF2-SHA256, 100k iterations (the Workers maximum) | `src/lib/auth/crypto.ts` |
-| User store: interface + in-memory demo store | `src/lib/auth/users.ts` |
+| User store: D1 on Cloudflare, in-memory elsewhere (development, demos, tests) | `src/lib/auth/users.ts`, `migrations/` |
 | `GET /api/auth/session` for prerendered pages (chat header, signed-in notice) | `src/app/api/auth/session/route.ts` |
 | Avatar menu with sign out in the chat header | `src/components/chat/AccountMenu.tsx` |
 
@@ -222,10 +222,30 @@ data: [DONE]
 | Env var | Required | Notes |
 |---|---|---|
 | `AUTH_SECRET` | prod | 32+ characters (`openssl rand -base64 32`). Development uses a fixed key. |
-| `AUTH_DEMO=1` | — | Lets production use the in-memory store. Accounts vanish on restart and aren't shared between instances (or Workers isolates). Set for Cloudflare previews in `wrangler.jsonc` (`previews.vars`); their `AUTH_SECRET` is a Previews Base secret (`npx wrangler preview base-config secret put AUTH_SECRET`). |
+| `AUTH_DEMO=1` | — | Lets a production server **without** D1 (standalone, Docker, Cloud Run) use the in-memory store. Accounts vanish on restart and aren't shared between instances. Ignored where `AUTH_DB` is bound. |
 | `AUTH_RATE_LIMIT` | — | Attempts per IP per 10 min (default 10), per instance. |
 
-**Before real users:** replace `memoryStore` with a database (Cloud SQL, Firestore, D1, Supabase…), or swap the whole layer for an auth library (Auth.js, Better Auth, Firebase Auth). Still missing: email verification, password reset, OAuth, terms and privacy pages, and route protection for the chat (it shows who is signed in but doesn't require it).
+**Where accounts live**
+
+| Where it runs | Store |
+|---|---|
+| Cloudflare production | D1 `chatplt-users` (binding `AUTH_DB` in `wrangler.jsonc`) |
+| Cloudflare previews (PRs) | D1 `chatplt-users-preview`, shared by all previews (`previews.d1_databases`) |
+| `next dev`, e2e, standalone with `AUTH_DEMO=1` | Server memory |
+| Standalone / Docker in production without `AUTH_DEMO` | None: sign-in reports "not configured" |
+
+Schema changes are SQL files in `migrations/`. Apply them before deploying the code that needs them (your token needs **D1 Edit**):
+
+```bash
+npx wrangler d1 migrations apply chatplt-users --remote                     # production
+npx wrangler d1 migrations apply chatplt-users-preview --remote \
+  --config wrangler.preview-migrations.jsonc                                # previews
+npx wrangler d1 migrations apply chatplt-users --local                      # `npm run preview` (local workerd)
+```
+
+`AUTH_SECRET` on Workers is a secret: `npx wrangler secret put AUTH_SECRET` (production) and `npx wrangler preview base-config secret put AUTH_SECRET` (previews).
+
+**Still missing:** another database for non-Cloudflare hosts (implement `UserStore`), or swap the whole layer for an auth library (Auth.js, Better Auth, Firebase Auth). Also: email verification, password reset, OAuth, and route protection for the chat (it shows who is signed in but doesn't require it).
 
 ## Sections
 
