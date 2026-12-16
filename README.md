@@ -111,6 +111,7 @@ The form is a Server Action (`src/lib/actions/contact.ts`) with `useActionState`
 - **Sidebar:** history grouped by Pinned / Today / Yesterday / Previous 7 days / Older, with search. Each chat's "…" menu can pin or unpin it, rename it, copy its link, export it as Markdown, or delete it (delete asks for confirmation in a dialog). Pins are stored with the history and never fall off its 100-chat cap. The open chat is kept scrolled into view, and opening an old chat doesn't move it to the top. On mobile the sidebar is a drawer; on desktop it can be collapsed.
 - **Header (desktop):** a "…" menu for the open chat (pin, copy link, export as Markdown) and the keyboard shortcuts. On phones the same actions are in the chat's sidebar menu.
 - **Export and links:** the Markdown export has the title, the date, each turn under "You" / "Assistant", attachment names and numbered sources. A copied link opens the chat on the same device only, since history is in localStorage.
+- **Ask about this page:** every case study and blog post ends with an "Ask the assistant" box: a button ("Ask about this project / article") and three suggested questions that name the page. Each is a plain link to `/[lang]/chat?q=…`; the chat types the question into the composer, focuses it and drops `q` from the URL, but never sends on its own (`src/components/chat/AskAssistant.tsx`, `src/lib/chat/prompt-link.ts`, copy in `askAssistant` of each dictionary). `q` is ignored on an open conversation and capped at 1000 characters.
 - **URLs:** `/chat` for a new chat, `/chat/<id>` once the first message is sent. Switching chats only changes the URL (History API), so the layout never remounts.
 - **Messages:**
   - Markdown with GFM (tables, task lists) and code blocks with a copy button. No raw HTML is rendered, so model output can't inject markup.
@@ -298,6 +299,7 @@ gcloud run deploy liquid-glass-landing \
   - theme persistence
   - contact validation and dry-run send
   - mobile menu and Escape
+- `e2e/ask.spec.ts` covers the "Ask the assistant" box: button and suggested question → typed (not sent) in the composer, `q` removed from the URL, EN and JA, new chat clears it, open chats ignore it.
 - `e2e/seo.spec.ts` checks that sitemap, robots, RSS, canonical, hreflang and og tags never point at localhost (the e2e build sets no `NEXT_PUBLIC_SITE_URL`).
 - `tests/unit/*.test.ts` (`npm run test:unit`, Node's built-in runner, no extra dependency) cover the pure helpers: site URL resolution, the placeholder check, client IP extraction.
 - The e2e web server is `scripts/start-standalone.mjs`, the same standalone output the Docker image runs.

@@ -18,6 +18,7 @@ import { format } from "@/i18n/format";
 import { cn } from "@/lib/cn";
 import { chatModels, isChatModel, type ChatModelId } from "@/lib/chat/models";
 import { navigate, useClientPathname } from "@/lib/chat/location";
+import { readPromptParam, withoutPromptParam } from "@/lib/chat/prompt-link";
 import { conversations, useConversations, type StoredConversation } from "@/lib/chat/store";
 import { useChatModel } from "@/lib/chat/useChatModel";
 import { AccountMenu } from "./AccountMenu";
@@ -117,6 +118,18 @@ export function ChatApp({ lang, dict, languageLabel }: ChatAppProps) {
   const [draftId, setDraftId] = useState(() => (typeof window === "undefined" ? "" : generateId()));
   const threadId = routeId ?? draftId;
 
+  // A question typed in advance by an "Ask about this project" link (/chat?q=…).
+  // Read once, client-only like `draftId`: nothing renders it before hydration,
+  // the new-chat composer picks it up after.
+  const [prefill, setPrefill] = useState(() =>
+    typeof window === "undefined" ? null : readPromptParam(window.location.search),
+  );
+  // Drop `q` from the address bar, so a reload or a copied link doesn't type it again.
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    if (url.searchParams.has("q")) navigate(withoutPromptParam(url), "replace");
+  }, []);
+
   const list = useConversations();
   const current = list?.find((c) => c.id === threadId);
   const [model, setModel] = useChatModel();
@@ -161,6 +174,7 @@ export function ChatApp({ lang, dict, languageLabel }: ChatAppProps) {
 
   const newChat = () => {
     setDraftId(generateId());
+    setPrefill(null);
     if (routeId) navigate(`/${lang}/chat`);
     setMobileOpen(false);
   };
@@ -312,6 +326,7 @@ export function ChatApp({ lang, dict, languageLabel }: ChatAppProps) {
         dict={dict}
         model={model}
         initialMessages={current?.messages ?? []}
+        prefill={routeId ? null : prefill}
         onCreated={onCreated}
       />
     );

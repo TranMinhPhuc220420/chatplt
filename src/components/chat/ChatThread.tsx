@@ -25,6 +25,8 @@ interface ChatThreadProps {
   dict: ChatDict;
   model: ChatModelId;
   initialMessages: ChatMessage[];
+  /** Text to type into the empty composer (from a `?q=` link); never sent on its own. */
+  prefill?: string | null;
   /** Called once, when the first message of a new conversation is sent. */
   onCreated: (id: string) => void;
 }
@@ -40,7 +42,7 @@ function firstUserText(messages: ChatMessage[]) {
   );
 }
 
-export function ChatThread({ id, lang, dict, model, initialMessages, onCreated }: ChatThreadProps) {
+export function ChatThread({ id, lang, dict, model, initialMessages, prefill, onCreated }: ChatThreadProps) {
   const transport = useMemo(() => new DefaultChatTransport<ChatMessage>({ api: chatApiUrl }), []);
   // Sent with every request (send, regenerate, retry) so model switches apply immediately.
   const requestBody: ChatRequestBody = { model, locale: lang };
@@ -154,6 +156,13 @@ export function ChatThread({ id, lang, dict, model, initialMessages, onCreated }
   useEffect(() => {
     if (!empty) composerRef.current?.focus();
   }, [empty]);
+
+  // Only into a new conversation: an open one keeps whatever the visitor typed.
+  useEffect(() => {
+    if (prefill && empty) composerRef.current?.setText(prefill);
+    // `empty` is left out on purpose: once the first message is sent, don't type the prefill again.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [prefill]);
 
   const submit = (text: string, files: FileUIPart[]) => {
     clearError();
