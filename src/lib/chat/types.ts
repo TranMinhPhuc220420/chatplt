@@ -9,7 +9,7 @@ export interface ChatMetadata {
 /**
  * Custom `data-*` parts. `retrieval` reports the RAG search step; the backend
  * writes it twice with the same id ("searching" → "done") and the client
- * reconciles it in place.
+ * reconciles it in place. `attachments` lists skipped files (chatplt-backend).
  */
 // A type alias (not an interface) so it satisfies AI SDK's `UIDataTypes` index signature.
 export type ChatDataParts = {
@@ -19,9 +19,8 @@ export type ChatDataParts = {
     count?: number;
   };
   /**
-   * Files from the last message the backend skipped (it answered without them).
-   * Sent only when there are any. `reason` is a stable code for the UI to translate.
-   * Contract: chatplt-backend README › "When attached files were skipped".
+   * Files from the latest message the backend did not read, sent before the
+   * answer. Not rendered yet.
    */
   attachments: {
     skipped: {
