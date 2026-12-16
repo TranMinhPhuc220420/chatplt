@@ -141,3 +141,16 @@ export const SearchIcon = () => (
     <path d="m12.75 12.75 3.75 3.75" />
   </Icon>
 );
+
+/** Thumbs for answer feedback; `filled` marks the chosen one. */
+export const ThumbUpIcon = ({ filled = false }: { filled?: boolean }) => (
+  <Icon fill={filled ? "currentColor" : "none"}>
+    <path d="M6.5 8.5v8h-2a1 1 0 0 1-1-1v-6a1 1 0 0 1 1-1h2Zm0 0 3-5.5a1.8 1.8 0 0 1 2.4 2L11.3 8h3.9a1.8 1.8 0 0 1 1.8 2.1l-1 5a1.8 1.8 0 0 1-1.8 1.4H6.5" />
+  </Icon>
+);
+
+export const ThumbDownIcon = ({ filled = false }: { filled?: boolean }) => (
+  <Icon fill={filled ? "currentColor" : "none"}>
+    <path d="M13.5 11.5v-8h2a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1h-2Zm0 0-3 5.5a1.8 1.8 0 0 1-2.4-2l.6-3H4.8A1.8 1.8 0 0 1 3 9.9l1-5a1.8 1.8 0 0 1 1.8-1.4h7.7" />
+  </Icon>
+);

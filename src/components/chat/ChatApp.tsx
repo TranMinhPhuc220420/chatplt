@@ -326,6 +326,7 @@ export function ChatApp({ lang, dict, languageLabel }: ChatAppProps) {
         dict={dict}
         model={model}
         initialMessages={current?.messages ?? []}
+        feedback={current?.feedback}
         prefill={routeId ? null : prefill}
         onCreated={onCreated}
       />

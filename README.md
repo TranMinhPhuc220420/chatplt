@@ -119,6 +119,7 @@ The form is a Server Action (`src/lib/actions/contact.ts`) with `useActionState`
   - A RAG status line ("Searching…" → "Searched 3 sources") and numbered source chips.
   - **Inline citations:** `[1]`, `[2]`… in an answer become small chips linked to the matching source chip (focus + highlight, named e.g. "Source 1: Product handbook"). Only numbers with a matching source are linked; code is left alone (`src/lib/chat/citations.ts`, a remark plugin).
   - Copy, regenerate, stop and error-with-retry.
+  - **👍 / 👎 on answers:** toggle buttons (`aria-pressed`); pressing the chosen one again takes the rating back. Ratings are stored with the conversation (dropped when an answer is regenerated away), fired as a `chat:feedback` window event, and handed to a `FeedbackAdapter` that is a no-op until the backend has `POST /feedback` (`src/lib/chat/feedback.ts`: call `setFeedbackAdapter`).
   - **Edit a sent message:** Edit opens it inline (Enter saves, Shift+Enter adds a newline, Esc cancels, IME-safe). Saving keeps its attachments, drops everything after it and regenerates (`sendMessage({ text, files, messageId })`).
   - **Scrolling:** the thread follows the stream only while you're at the bottom. Scrolling up (wheel, touch, keys) stops following at once; a "Scroll to latest" button appears, with a dot when new content arrived below.
 - **Composer:**
@@ -299,9 +300,10 @@ gcloud run deploy liquid-glass-landing \
   - theme persistence
   - contact validation and dry-run send
   - mobile menu and Escape
+- `e2e/feedback.spec.ts` covers 👍 / 👎: toggling, switching, persistence across reloads, the event payload, JA labels and regenerate dropping the rating.
 - `e2e/ask.spec.ts` covers the "Ask the assistant" box: button and suggested question → typed (not sent) in the composer, `q` removed from the URL, EN and JA, new chat clears it, open chats ignore it.
 - `e2e/seo.spec.ts` checks that sitemap, robots, RSS, canonical, hreflang and og tags never point at localhost (the e2e build sets no `NEXT_PUBLIC_SITE_URL`).
-- `tests/unit/*.test.ts` (`npm run test:unit`, Node's built-in runner, no extra dependency) cover the pure helpers: site URL resolution, the placeholder check, client IP extraction.
+- `tests/unit/*.test.ts` (`npm run test:unit`, Node's built-in runner, no extra dependency) cover the pure helpers: site URL resolution, the placeholder check, client IP extraction, chat prompt links, and feedback in the history store.
 - The e2e web server is `scripts/start-standalone.mjs`, the same standalone output the Docker image runs.
 - `.github/workflows/ci.yml` runs lint → typecheck → unit tests → build → Playwright on every push and PR. The report is uploaded when a run fails.
 
